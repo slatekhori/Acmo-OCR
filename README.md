@@ -63,12 +63,12 @@ Activate the virtual environment and install dependencies:
 - **Windows (Command Prompt / PowerShell):**
   ```powershell
   .venv\Scripts\activate
-  pip install easyocr pillow numpy
+  pip install -r requirements.txt
   ```
 - **Linux / macOS:**
   ```bash
   source .venv/bin/activate
-  pip install easyocr pillow numpy
+  pip install -r requirements.txt
   ```
 
 > **Note:** On first run, EasyOCR will automatically download the Bengali (`bn`) and English (`en`) deep-learning models. Alternatively, on Windows you can run **`AcmoOCR-Setup.exe`** for guided installation.
