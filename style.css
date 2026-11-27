@@ -1,4 +1,4 @@
-/* AcmoOCR Modern Responsive Stylesheet with Ollama Vision Support */
+/* AcmoOCR Modern Responsive Stylesheet */
 :root {
   --primary: #4f46e5;
   --primary-hover: #4338ca;
@@ -402,41 +402,6 @@ body.auth-checking .auth-splash-overlay {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-/* Ollama Live Status Pill in Header */
-.ollama-live-status-pill {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: #f1f5f9;
-  border: 1px solid var(--border-light);
-  border-radius: 20px;
-  padding: 6px 14px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.ollama-status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  display: inline-block;
-  background-color: var(--text-muted);
-}
-
-.ollama-status-dot.connected {
-  background-color: var(--success);
-  box-shadow: 0 0 6px rgba(16, 185, 129, 0.7);
-}
-
-.ollama-status-dot.disconnected {
-  background-color: var(--warning);
-}
-
-.ollama-status-dot.error {
-  background-color: var(--danger);
 }
 
 .header-action-btn {
@@ -1092,8 +1057,7 @@ body.auth-checking .auth-splash-overlay {
   color: var(--text-muted);
 }
 
-/* Engine Config Cards (Ollama, EasyOCR, Tesseract) */
-.ollama-config-card,
+/* Engine Config Cards (EasyOCR, Tesseract) */
 .easyocr-config-card,
 .tesseract-config-card {
   background: #f8fafc;
@@ -1103,7 +1067,7 @@ body.auth-checking .auth-splash-overlay {
   margin-top: 14px;
 }
 
-.ollama-config-header {
+.engine-config-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1814,7 +1778,7 @@ body.auth-checking .auth-splash-overlay {
   line-height: 1.6;
 }
 
-/* OLLAMA Settings View */
+/* Settings View */
 .settings-view-container {
   max-width: 900px;
   margin: 0 auto;
@@ -1891,14 +1855,14 @@ body.auth-checking .auth-splash-overlay {
   margin-top: 6px;
 }
 
-.ollama-guide-card {
+.guide-card {
   background: #f8fafc;
   border: 1px solid var(--border-light);
   border-radius: var(--radius-md);
   padding: 18px;
 }
 
-.ollama-guide-card h3 {
+.guide-card h3 {
   font-size: 14.5px;
   font-weight: 700;
   margin-bottom: 14px;

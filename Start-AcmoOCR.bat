@@ -1,10 +1,10 @@
 @echo off
 setlocal enabledelayedexpansion
-title AcmoOCR Server with Ollama Support
+title AcmoOCR Server
 color 0A
 echo ===================================================
 echo           AcmoOCR - Smart Bengali ^& English OCR
-echo           with Ollama AI Vision Integration
+echo           EasyOCR ^& Tesseract.js Offline Engine
 echo ===================================================
 echo.
 
