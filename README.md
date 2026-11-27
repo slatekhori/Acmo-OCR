@@ -43,6 +43,38 @@ A modern, fast, and accurate OCR web application built for cyber cafés, offices
 
 ---
 
+## 📦 Prerequisites & Installation
+
+1. **Node.js** (v18 or later) — Required to run the local server (`server.js`).
+   - No `npm install` is needed; the server uses only built-in Node.js modules.
+2. **Python 3** (Recommended: Python 3.10–3.12) — Required for the **EasyOCR** engine.
+   - *(Optional if you only plan to use the browser-based **Tesseract.js** engine.)*
+
+### Setup Python Environment (for EasyOCR)
+
+Create a virtual environment named `.venv` in the project folder and install the required Python packages:
+
+```bash
+python -m venv .venv
+```
+
+Activate the virtual environment and install dependencies:
+
+- **Windows (Command Prompt / PowerShell):**
+  ```powershell
+  .venv\Scripts\activate
+  pip install easyocr pillow numpy
+  ```
+- **Linux / macOS:**
+  ```bash
+  source .venv/bin/activate
+  pip install easyocr pillow numpy
+  ```
+
+> **Note:** On first run, EasyOCR will automatically download the Bengali (`bn`) and English (`en`) deep-learning models. Alternatively, on Windows you can run **`AcmoOCR-Setup.exe`** for guided installation.
+
+---
+
 ## 🚀 How to Run
 
 ### Method 1: One-Click Launch (Recommended)
