@@ -1,5 +1,5 @@
 /**
- * AcmoOCR — Zero-Dependency Local Server & Ollama Proxy
+ * AcmoOCR — Zero-Dependency Local Server
  * Runs locally on Node.js without needing any npm install!
  */
 
@@ -9,21 +9,42 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 const PORT = process.env.PORT || 5000;
-const OLLAMA_HOST = process.env.OLLAMA_HOST || '127.0.0.1';
-const OLLAMA_PORT = process.env.OLLAMA_PORT || 11434;
 
 // -------------------------------------------------------------
 // EasyOCR Python Worker Manager
 // -------------------------------------------------------------
 let pythonWorker = null;
 let pythonWorkerReady = false;
+let pythonWorkerError = null;
 const pendingRequests = new Map();
 let requestIdCounter = 0;
 
+function getPythonExecutable() {
+  if (process.env.PYTHON_PATH && fs.existsSync(process.env.PYTHON_PATH)) {
+    return process.env.PYTHON_PATH;
+  }
+  const candidates = [
+    path.join(__dirname, '.venv', 'Scripts', 'python.exe'),
+    path.join(__dirname, '.venv', 'bin', 'python'),
+    path.join(__dirname, 'venv', 'Scripts', 'python.exe'),
+    path.join(__dirname, 'venv', 'bin', 'python'),
+    path.join(process.env.LOCALAPPDATA || '', 'AcmoOCR', '.venv', 'Scripts', 'python.exe')
+  ];
+
+  for (const cand of candidates) {
+    if (cand && fs.existsSync(cand)) {
+      return cand;
+    }
+  }
+
+  return 'python';
+}
+
 function startEasyOcrWorker() {
   if (pythonWorker) return;
+  const pythonCmd = getPythonExecutable();
   try {
-    pythonWorker = spawn('python', ['easyocr_worker.py'], {
+    pythonWorker = spawn(pythonCmd, ['easyocr_worker.py'], {
       cwd: __dirname,
       stdio: ['pipe', 'pipe', 'pipe'],
       env: {
@@ -46,7 +67,12 @@ function startEasyOcrWorker() {
           const msg = JSON.parse(line);
           if (msg.status === 'ready') {
             pythonWorkerReady = true;
-            console.log(`🔥 EasyOCR ইঞ্জিন সক্রিয় হয়েছে (EasyOCR v${msg.version || '1.7.2'})`);
+            pythonWorkerError = null;
+            console.log(`🔥 EasyOCR engine ready (EasyOCR v${msg.version || '1.7.2'}) [${pythonCmd}]`);
+          } else if (msg.status === 'error') {
+            pythonWorkerReady = false;
+            pythonWorkerError = msg.error;
+            console.warn(`⚠️ EasyOCR initialization failed: ${msg.error}`);
           } else if (msg.id && pendingRequests.has(msg.id)) {
             const { resolve, timer } = pendingRequests.get(msg.id);
             clearTimeout(timer);
@@ -67,18 +93,20 @@ function startEasyOcrWorker() {
     });
 
     pythonWorker.on('exit', code => {
-      console.warn(`EasyOCR worker বন্ধ হয়েছে (exit code ${code})`);
+      console.warn(`EasyOCR worker exited (exit code ${code})`);
       pythonWorkerReady = false;
       pythonWorker = null;
     });
 
     pythonWorker.on('error', err => {
-      console.warn('EasyOCR পাইথন চালু করা যায়নি:', err.message);
+      console.warn('Failed to start EasyOCR Python worker:', err.message);
       pythonWorkerReady = false;
+      pythonWorkerError = err.message;
       pythonWorker = null;
     });
   } catch (err) {
-    console.warn('EasyOCR ইনিশিয়ালাইজ ত্রুটি:', err.message);
+    console.warn('EasyOCR initialization error:', err.message);
+    pythonWorkerError = err.message;
   }
 }
 
@@ -87,11 +115,14 @@ function callEasyOcr(payload) {
     if (!pythonWorker) {
       startEasyOcrWorker();
     }
+    if (pythonWorkerError && !pythonWorkerReady) {
+      return reject(new Error(`EasyOCR engine is not ready: ${pythonWorkerError}`));
+    }
     const id = 'req_' + (++requestIdCounter) + '_' + Date.now();
     const timer = setTimeout(() => {
       if (pendingRequests.has(id)) {
         pendingRequests.delete(id);
-        reject(new Error('EasyOCR প্রসেসিং সময় উত্তীর্ণ হয়েছে (Timeout 60s)'));
+        reject(new Error('EasyOCR processing timed out (60s)'));
       }
     }, 60000);
 
@@ -133,7 +164,17 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon'
 };
 
-const server = http.createServer((req, res) => {
+const BLOCKED_STATIC_FILES = new Set([
+  'server.js',
+  'easyocr_worker.py',
+  '.gitignore',
+  'start-acmoocr.bat',
+  'build-installer.bat',
+  'acmoocr.exe',
+  'acmoocr-setup.exe'
+]);
+
+const server = http.createServer(async (req, res) => {
   // Enable CORS for all local requests
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PUT, DELETE');
@@ -148,56 +189,28 @@ const server = http.createServer((req, res) => {
   const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost:5000'}`);
   const pathname = parsedUrl.pathname;
 
-  // 1. Ollama Proxy: forwards /api/ollama/* to http://127.0.0.1:11434/*
-  if (pathname.startsWith('/api/ollama/')) {
-    const targetPath = pathname.replace('/api/ollama', '');
-    const proxyReq = http.request(
-      {
-        host: OLLAMA_HOST,
-        port: OLLAMA_PORT,
-        path: targetPath + parsedUrl.search,
-        method: req.method,
-        headers: {
-          ...req.headers,
-          host: `${OLLAMA_HOST}:${OLLAMA_PORT}`
-        }
-      },
-      proxyRes => {
-        res.writeHead(proxyRes.statusCode, proxyRes.headers);
-        proxyRes.pipe(res);
-      }
-    );
-
-    proxyReq.on('error', err => {
-      console.error('[Ollama Proxy Error]', err.message);
-      res.writeHead(502, { 'Content-Type': 'application/json' });
-      res.end(
-        JSON.stringify({
-          error: 'Ollama সার্ভারের সাথে সংযোগ করা সম্ভব হয়নি। Ollama চালু আছে কিনা পরীক্ষা করুন (ollama serve)।',
-          details: err.message
-        })
-      );
-    });
-
-    req.pipe(proxyReq);
-    return;
-  }
-
-  // 2. EasyOCR Status Endpoint
+  // 1. EasyOCR Status Endpoint
   if (pathname === '/api/easyocr/status') {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ available: true, ready: pythonWorkerReady }));
+    if (!pythonWorker) {
+      startEasyOcrWorker();
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({
+      available: pythonWorkerReady,
+      ready: pythonWorkerReady,
+      error: pythonWorkerError
+    }));
     return;
   }
 
-  // 3. EasyOCR Processing Endpoint
+  // 2. EasyOCR Processing Endpoint
   if (pathname === '/api/easyocr' && req.method === 'POST') {
     let body = '';
     req.on('data', chunk => {
       body += chunk;
       if (body.length > 50 * 1024 * 1024) {
         res.writeHead(413, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'ছবির সাইজ অত্যন্ত বড় (Max 50MB)' }));
+        res.end(JSON.stringify({ error: 'Image size is too large (Max 50MB)' }));
         req.destroy();
       }
     });
@@ -207,7 +220,7 @@ const server = http.createServer((req, res) => {
         const payload = JSON.parse(body);
         if (!payload.image) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ error: 'ছবির ডাটা পাওয়া যায়নি' }));
+          res.end(JSON.stringify({ error: 'No image data provided' }));
           return;
         }
 
@@ -216,7 +229,7 @@ const server = http.createServer((req, res) => {
         res.end(JSON.stringify(result));
       } catch (err) {
         res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ success: false, error: err.message || 'EasyOCR প্রসেসিং ব্যর্থ হয়েছে' }));
+        res.end(JSON.stringify({ success: false, error: err.message || 'EasyOCR processing failed' }));
       }
     });
     return;
@@ -224,12 +237,32 @@ const server = http.createServer((req, res) => {
 
   // 4. Static File Serving
   if (pathname === '/favicon.ico') {
-    res.writeHead(204);
-    res.end();
+    const icoPath = path.join(__dirname, 'app.ico');
+    if (fs.existsSync(icoPath)) {
+      res.writeHead(200, { 'Content-Type': 'image/x-icon', 'Cache-Control': 'no-store' });
+      fs.createReadStream(icoPath).pipe(res);
+    } else {
+      res.writeHead(204);
+      res.end();
+    }
     return;
   }
 
-  let filePath = path.join(__dirname, pathname === '/' ? 'index.html' : pathname);
+  const relPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+  const lowerRel = relPath.toLowerCase();
+  if (
+    relPath.includes('..') ||
+    lowerRel.startsWith('.git') ||
+    lowerRel.startsWith('.venv') ||
+    lowerRel.startsWith('build_installer') ||
+    BLOCKED_STATIC_FILES.has(lowerRel)
+  ) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('403 Forbidden');
+    return;
+  }
+
+  let filePath = path.join(__dirname, relPath);
   const ext = path.extname(filePath).toLowerCase();
 
   fs.stat(filePath, (err, stats) => {
@@ -240,16 +273,19 @@ const server = http.createServer((req, res) => {
     }
 
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-    res.writeHead(200, { 'Content-Type': contentType });
+    res.writeHead(200, {
+      'Content-Type': contentType,
+      'Cache-Control': 'no-store, no-cache, must-revalidate'
+    });
     fs.createReadStream(filePath).pipe(res);
   });
 });
 
 server.on('error', err => {
   if (err.code === 'EADDRINUSE') {
-    console.error(`\n⚠️ পোর্ট ${PORT} ইতোমধ্যে অন্য একটি উইন্ডো বা সার্ভারে চালু রয়েছে (EADDRINUSE)!`);
-    console.error(`👉 আপনি সরাসরি ব্রাউজারে http://localhost:${PORT} ওপেন করে ব্যবহার করতে পারেন।`);
-    console.error(`অথবা আগের ওপেন থাকা টার্মিনাল/কমান্ড প্রম্পটটি বন্ধ করে আবার চালু করুন।\n`);
+    console.error(`\n⚠️ Port ${PORT} is already in use (EADDRINUSE)!`);
+    console.error(`👉 You can open http://localhost:${PORT} directly.`);
+    console.error(`Or close the previous terminal/instance and try again.\n`);
     process.exit(1);
   } else {
     console.error('[Server Error]', err);
@@ -258,9 +294,8 @@ server.on('error', err => {
 
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`===================================================`);
-  console.log(`🚀 AcmoOCR সার্ভার চালু হয়েছে: http://localhost:${PORT}`);
-  console.log(`🦙 Ollama প্রক্সি সংযোগ: http://localhost:${PORT}/api/ollama -> http://${OLLAMA_HOST}:${OLLAMA_PORT}`);
-  console.log(`🔥 EasyOCR ডিপ-লার্নিং ইঞ্জিন প্রস্তুত করা হচ্ছে...`);
+  console.log(`🚀 AcmoOCR Server started: http://localhost:${PORT}`);
+  console.log(`🔥 Initializing EasyOCR deep-learning engine...`);
   console.log(`===================================================`);
   startEasyOcrWorker();
 });

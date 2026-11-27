@@ -1,0 +1,10 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pfx
+*.p12
+*.snk
+*.user
+.acmoocr-license.json
+node_modules/

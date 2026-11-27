@@ -1,6 +1,6 @@
 /**
  * AcmoOCR — High-Performance Bengali & English OCR Engine
- * Powered by Ollama AI Vision & Hybrid Local OCR
+ * Powered by EasyOCR & Tesseract Hybrid Local OCR
  */
 (() => {
   'use strict';
@@ -13,8 +13,9 @@
   }
 
   // Application State
+  const savedEngine = localStorage.getItem('acmo_ocr_engine');
   const state = {
-    engine: localStorage.getItem('acmo_ocr_engine') || 'easyocr', // 'easyocr' | 'ollama' | 'tesseract'
+    engine: savedEngine === 'tesseract' ? 'tesseract' : 'easyocr', // 'easyocr' | 'tesseract'
     mode: 'image', // 'image' | 'pdf'
     file: null,
     baseImageElement: null,
@@ -33,28 +34,10 @@
     showHighlights: true,
     pageBoxes: {}, // map of pageNum -> Array of { normX, normY, normW, normH, text, confidence, source }
     inspectorScale: 1.0,
-    inspectorPageNum: 1,
-    // Ollama Specifics
-    ollamaBaseUrl: localStorage.getItem('acmo_ollama_url') || 'http://localhost:11434',
-    ollamaConnected: false,
-    installedModels: [],
-    selectedOllamaModel: localStorage.getItem('acmo_ollama_model') || ''
+    inspectorPageNum: 1
   };
 
   const STORAGE_KEY = 'acmo_ocr_history_v2';
-
-  // Vision model heuristics (Local vision models)
-  const VISION_MODEL_NAMES = [
-    'llava',
-    'llama3.2-vision',
-    'minicpm-v',
-    'qwen2.5-vl',
-    'qwen2-vl',
-    'bakllava',
-    'moondream',
-    'phi3-vision',
-    'llava-phi3'
-  ];
 
   // DOM Elements
   const els = {
@@ -65,28 +48,15 @@
     tabViews: document.querySelectorAll('.tab-view'),
     activeBreadcrumb: document.getElementById('activeBreadcrumb'),
     historyBadge: document.getElementById('historyBadge'),
-    btnTrySample: document.getElementById('btnTrySample'),
-
-    // Top status pill
-    ollamaStatusPill: document.getElementById('ollamaStatusPill'),
-    ollamaTopDot: document.getElementById('ollamaTopDot'),
-    ollamaTopText: document.getElementById('ollamaTopText'),
 
     // Engine Selection
     engineEasyOcr: document.getElementById('engineEasyOcr'),
-    engineOllama: document.getElementById('engineOllama'),
     engineTesseract: document.getElementById('engineTesseract'),
     easyocrConfigBox: document.getElementById('easyocrConfigBox'),
-    ollamaConfigBox: document.getElementById('ollamaConfigBox'),
     tesseractConfigBox: document.getElementById('tesseractConfigBox'),
     easyOcrLanguageSelect: document.getElementById('easyOcrLanguageSelect'),
     easyOcrParagraphMode: document.getElementById('easyOcrParagraphMode'),
     easyOcrStatusTag: document.getElementById('easyOcrStatusTag'),
-    ollamaModelSelect: document.getElementById('ollamaModelSelect'),
-    btnRefreshOllamaModels: document.getElementById('btnRefreshOllamaModels'),
-    refreshIcon: document.getElementById('refreshIcon'),
-    noVisionNotice: document.getElementById('noVisionNotice'),
-    ollamaPromptPreset: document.getElementById('ollamaPromptPreset'),
 
     // Input & Mode
     modeBtns: document.querySelectorAll('.mode-tab-btn'),
@@ -203,10 +173,6 @@
     btnClearAllHistory: document.getElementById('btnClearAllHistory'),
     btnGoBackToConverter: document.getElementById('btnGoBackToConverter'),
 
-    // Ollama Settings View
-    ollamaHostInput: document.getElementById('ollamaHostInput'),
-    btnTestOllamaConn: document.getElementById('btnTestOllamaConn'),
-
     // Camera Modal
     cameraModal: document.getElementById('cameraModal'),
     cameraVideo: document.getElementById('cameraVideo'),
@@ -243,174 +209,63 @@
   }
 
   function toBengaliNumber(num) {
-    const bengaliDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
-    return String(num).replace(/[0-9]/g, d => bengaliDigits[Number(d)]);
+    return String(num);
   }
 
   // -------------------------------------------------------------
-  // Ollama API URL Helper (handles proxy or direct)
-  // -------------------------------------------------------------
-  function getOllamaApiEndpoint(path) {
-    // If opened via our local server (port 5000) or proxy is available
-    if (window.location.protocol.startsWith('http') && (window.location.port === '5000' || window.location.pathname.startsWith('/api/ollama'))) {
-      return `/api/ollama${path}`;
-    }
-    // Direct connection to configured Ollama URL
-    const base = (state.ollamaBaseUrl || 'http://localhost:11434').replace(/\/+$/, '');
-    return `${base}${path}`;
-  }
-
-  // -------------------------------------------------------------
-  // Check Ollama Connection & Fetch Installed Models
-  // -------------------------------------------------------------
-  async function checkOllamaConnection(notify = false) {
-    els.ollamaTopDot.className = 'ollama-status-dot disconnected';
-    els.ollamaTopText.textContent = 'কানেকশন চেক হচ্ছে...';
-    if (els.refreshIcon) els.refreshIcon.style.animation = 'spin 0.8s linear infinite';
-
-    try {
-      const endpoint = getOllamaApiEndpoint('/api/tags');
-      const res = await fetch(endpoint, {
-        method: 'GET',
-        headers: { 'Accept': 'application/json' }
-      });
-
-      if (!res.ok) throw new Error(`HTTP Error: ${res.status}`);
-      const data = await res.json();
-      const models = data.models || [];
-      state.installedModels = models;
-      state.ollamaConnected = true;
-
-      // Update header pill
-      els.ollamaTopDot.className = 'ollama-status-dot connected';
-      els.ollamaTopText.textContent = `Ollama সক্রিয় (${toBengaliNumber(models.length)} মডেল)`;
-
-      // Populate model dropdown
-      populateOllamaModelsDropdown(models);
-
-      if (notify) {
-        showToast(`Ollama সফলভাবে সংযুক্ত! (${models.length} টি মডেল পাওয়া গেছে)`);
-      }
-    } catch (err) {
-      console.warn('Ollama direct connection check failed:', err.message);
-      state.ollamaConnected = false;
-      els.ollamaTopDot.className = 'ollama-status-dot error';
-      els.ollamaTopText.textContent = 'Ollama সংযোগ বিচ্ছিন্ন';
-
-      els.ollamaModelSelect.innerHTML = `
-        <option value="" disabled selected>⚠️ Ollama চালু নেই (ollama serve)</option>
-      `;
-      if (els.noVisionNotice) els.noVisionNotice.classList.remove('hidden');
-
-      if (notify) {
-        showToast('Ollama-র সাথে সংযোগ করা যায়নি। "ollama serve" চালু আছে কিনা দেখুন।', true);
-      }
-    } finally {
-      if (els.refreshIcon) els.refreshIcon.style.animation = 'none';
-    }
-  }
-
-  function populateOllamaModelsDropdown(models) {
-    const select = els.ollamaModelSelect;
-    select.innerHTML = '';
-
-    if (!models || models.length === 0) {
-      select.innerHTML = '<option value="" disabled selected>কোনো মডেল পাওয়া যায়নি</option>';
-      els.noVisionNotice.classList.remove('hidden');
-      return;
-    }
-
-    let hasVision = false;
-    let selectedSet = false;
-
-    // Check saved model
-    const savedModel = state.selectedOllamaModel;
-
-    models.forEach(m => {
-      const name = m.name || m.model;
-      const isCloud = name.includes(':cloud');
-      const isVision =
-        !isCloud &&
-        ((m.details && m.details.families && m.details.families.includes('clip')) ||
-          (m.capabilities && m.capabilities.includes('vision')) ||
-          VISION_MODEL_NAMES.some(vn => name.toLowerCase().includes(vn)));
-
-      if (isVision) hasVision = true;
-
-      const opt = document.createElement('option');
-      opt.value = name;
-      if (isVision) {
-        opt.textContent = `✨ ${name} (লোকাল Vision AI)`;
-      } else if (isCloud) {
-        opt.textContent = `☁️ ${name} (ক্লাউড মডেল - পেইড/ইন্টারনেট প্রয়োজন)`;
-      } else {
-        opt.textContent = `${name} (Non-Vision / শুধুমাত্র টেক্সট)`;
-      }
-
-      if (!selectedSet && (savedModel === name || (isVision && !savedModel))) {
-        opt.selected = true;
-        selectedSet = true;
-        state.selectedOllamaModel = name;
-      }
-
-      select.appendChild(opt);
-    });
-
-    if (!selectedSet && models.length > 0) {
-      select.options[0].selected = true;
-      state.selectedOllamaModel = select.options[0].value;
-    }
-
-    els.noVisionNotice.classList.toggle('hidden', hasVision);
-  }
-
-  els.ollamaModelSelect.addEventListener('change', e => {
-    state.selectedOllamaModel = e.target.value;
-    localStorage.setItem('acmo_ollama_model', e.target.value);
-  });
-
-  els.btnRefreshOllamaModels.addEventListener('click', () => {
-    checkOllamaConnection(true);
-  });
-
-  // Settings View: Test Ollama Connection
-  if (els.btnTestOllamaConn) {
-    els.btnTestOllamaConn.addEventListener('click', () => {
-      const url = els.ollamaHostInput.value.trim();
-      if (url) {
-        state.ollamaBaseUrl = url;
-        localStorage.setItem('acmo_ollama_url', url);
-      }
-      checkOllamaConnection(true);
-    });
-  }
-
-  // -------------------------------------------------------------
-  // Engine Switching (EasyOCR vs Ollama vs Tesseract)
+  // Engine Switching (EasyOCR vs Tesseract)
   // -------------------------------------------------------------
   function setEngine(engine) {
-    state.engine = engine;
-    localStorage.setItem('acmo_ocr_engine', engine);
+    const resolved = engine === 'tesseract' ? 'tesseract' : 'easyocr';
+    state.engine = resolved;
+    localStorage.setItem('acmo_ocr_engine', resolved);
 
-    const isEasyOcr = engine === 'easyocr';
-    const isOllama = engine === 'ollama';
-    const isTesseract = engine === 'tesseract';
+    const isEasyOcr = resolved === 'easyocr';
+    const isTesseract = resolved === 'tesseract';
 
     if (els.engineEasyOcr) els.engineEasyOcr.classList.toggle('active', isEasyOcr);
-    if (els.engineOllama) els.engineOllama.classList.toggle('active', isOllama);
     if (els.engineTesseract) els.engineTesseract.classList.toggle('active', isTesseract);
 
     if (els.easyocrConfigBox) els.easyocrConfigBox.classList.toggle('hidden', !isEasyOcr);
-    if (els.ollamaConfigBox) els.ollamaConfigBox.classList.toggle('hidden', !isOllama);
     if (els.tesseractConfigBox) els.tesseractConfigBox.classList.toggle('hidden', !isTesseract);
 
-    if (isOllama && !state.ollamaConnected) {
-      checkOllamaConnection();
+    if (isEasyOcr) {
+      checkEasyOcrStatus();
+    }
+  }
+
+  async function checkEasyOcrStatus() {
+    if (!els.easyOcrStatusTag) return;
+    try {
+      const res = await fetch('/api/easyocr/status');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.ready) {
+          els.easyOcrStatusTag.style.color = '#15803d';
+          els.easyOcrStatusTag.style.background = '#f0fdf4';
+          els.easyOcrStatusTag.style.borderColor = '#bbf7d0';
+          els.easyOcrStatusTag.textContent = '🟢 Engine Active (EasyOCR)';
+          els.easyOcrStatusTag.title = 'EasyOCR is ready and active';
+        } else if (data.error) {
+          els.easyOcrStatusTag.style.color = '#b91c1c';
+          els.easyOcrStatusTag.style.background = '#fef2f2';
+          els.easyOcrStatusTag.style.borderColor = '#fecaca';
+          els.easyOcrStatusTag.textContent = '🔴 Engine Error';
+          els.easyOcrStatusTag.title = data.error;
+        } else {
+          els.easyOcrStatusTag.style.color = '#b45309';
+          els.easyOcrStatusTag.style.background = '#fffbeb';
+          els.easyOcrStatusTag.style.borderColor = '#fde68a';
+          els.easyOcrStatusTag.textContent = '🟡 Initializing...';
+          els.easyOcrStatusTag.title = 'Loading EasyOCR model into memory...';
+        }
+      }
+    } catch (e) {
+      // offline or server not responding
     }
   }
 
   if (els.engineEasyOcr) els.engineEasyOcr.addEventListener('click', () => setEngine('easyocr'));
-  if (els.engineOllama) els.engineOllama.addEventListener('click', () => setEngine('ollama'));
   if (els.engineTesseract) els.engineTesseract.addEventListener('click', () => setEngine('tesseract'));
 
   // -------------------------------------------------------------
@@ -427,19 +282,14 @@
     });
 
     const labels = {
-      converter: 'কনভার্টার (Converter)',
-      history: 'হিস্ট্রি (History)',
-      ollamaSettings: 'Ollama AI সেটিংস (AI Settings)',
-      help: 'সহায়িকা (Tips & Help)'
+      converter: 'Converter',
+      history: 'History',
+      help: 'Tips & Help'
     };
-    els.activeBreadcrumb.textContent = labels[tabId] || 'কনভার্টার';
+    els.activeBreadcrumb.textContent = labels[tabId] || 'Converter';
 
     if (tabId === 'history') {
       renderHistoryList(els.historySearchInput ? els.historySearchInput.value : '');
-    } else if (tabId === 'ollamaSettings') {
-      if (els.ollamaHostInput) {
-        els.ollamaHostInput.value = state.ollamaBaseUrl;
-      }
     }
 
     if (window.innerWidth <= 768 && els.sidebar.classList.contains('mobile-open')) {
@@ -461,18 +311,6 @@
     els.btnGoBackToConverter.addEventListener('click', () => switchTab('converter'));
   }
 
-  // Copy code buttons in Vision notice
-  document.querySelectorAll('.btn-copy-code').forEach(btn => {
-    btn.addEventListener('click', async e => {
-      e.stopPropagation();
-      const code = btn.dataset.code;
-      if (code) {
-        await navigator.clipboard.writeText(code);
-        showToast(`কমান্ড কপি হয়েছে: ${code}`);
-      }
-    });
-  });
-
   // -------------------------------------------------------------
   // Input Modes (Image / PDF / Camera)
   // -------------------------------------------------------------
@@ -491,7 +329,7 @@
       els.pdfRangeGroup.classList.add('hidden');
     } else {
       els.fileInput.accept = 'application/pdf,.pdf';
-      els.formatNotice.textContent = 'PDF ডকুমেন্ট (Max 50 MB)';
+      els.formatNotice.textContent = 'PDF Document (Max 50 MB)';
       els.pdfRangeGroup.classList.remove('hidden');
     }
 
@@ -536,7 +374,7 @@
     els.convertBtn.disabled = true;
 
     hideProgress();
-    updateOutputStatus('ready', 'ফাইল দেওয়ার অপেক্ষায়...');
+    updateOutputStatus('ready', 'Waiting for file...');
   }
 
   async function handleSelectedFile(file) {
@@ -552,7 +390,7 @@
 
     const limitMB = isPdf ? 50 : 25;
     if (file.size > limitMB * 1024 * 1024) {
-      showToast(`ফাইলটি খুব বড়। সর্বোচ্চ সাইজ ${limitMB} MB।`, true);
+      showToast(`File is too large. Maximum size is ${limitMB} MB.`, true);
       return;
     }
 
@@ -574,8 +412,8 @@
       await loadImagePreview(file);
     }
 
-    showToast('ফাইল সফলভাবে লোড হয়েছে।');
-    updateOutputStatus('ready', `${file.name} রূপান্তরের জন্য প্রস্তুত`);
+    showToast('File loaded successfully.');
+    updateOutputStatus('ready', `${file.name} ready for conversion`);
   }
 
   // Load and Render Image Preview
@@ -592,7 +430,7 @@
           resolve();
         };
         img.onerror = () => {
-          showToast('ছবি পড়তে সমস্যা হয়েছে। অন্য ছবি দিন।', true);
+          showToast('Failed to read image. Please try another image.', true);
           reject();
         };
         img.src = e.target.result;
@@ -605,7 +443,7 @@
   async function loadPdfPreview(file) {
     try {
       if (!pdfjsLib) {
-        throw new Error('PDF লাইব্রেরি লোড হয়নি। ইন্টারনেট কানেকশন চেক করুন।');
+        throw new Error('PDF library failed to load. Please check your internet connection.');
       }
       const data = await file.arrayBuffer();
       const pdf = await pdfjsLib.getDocument({ data }).promise;
@@ -619,7 +457,7 @@
       await renderPdfPageToCanvas(state.pdfCurrentPage);
     } catch (err) {
       console.error(err);
-      showToast(err.message || 'পিডিএফ ফাইল ওপেন করা যায়নি।', true);
+      showToast(err.message || 'Could not open PDF file.', true);
     }
   }
 
@@ -661,8 +499,8 @@
   }
 
   function updatePdfNavDisplay() {
-    els.pdfCurrentPageDisplay.textContent = toBengaliNumber(state.pdfCurrentPage);
-    els.pdfTotalPagesLabel.textContent = `পৃষ্ঠা ${toBengaliNumber(state.pdfCurrentPage)} এর ${toBengaliNumber(state.pdfTotalPages)}`;
+    els.pdfCurrentPageDisplay.textContent = state.pdfCurrentPage;
+    els.pdfTotalPagesLabel.textContent = `Page ${state.pdfCurrentPage} of ${state.pdfTotalPages}`;
     els.btnPdfPrevPage.disabled = state.pdfCurrentPage <= 1;
     els.btnPdfNextPage.disabled = state.pdfCurrentPage >= state.pdfTotalPages;
     updatePdfRangeHint();
@@ -674,22 +512,22 @@
     const total = state.pdfTotalPages || 1;
 
     if (val === 'all') {
-      els.rangeHintBadge.textContent = `সমস্ত ${toBengaliNumber(total)}টি পেজ কনভার্ট হবে`;
+      els.rangeHintBadge.textContent = `All ${total} pages will be converted`;
       if (els.customRangeRow) els.customRangeRow.classList.add('hidden');
     } else if (val === 'current') {
-      els.rangeHintBadge.textContent = `শুধুমাত্র পেজ ${toBengaliNumber(state.pdfCurrentPage)} কনভার্ট হবে`;
+      els.rangeHintBadge.textContent = `Only page ${state.pdfCurrentPage} will be converted`;
       if (els.customRangeRow) els.customRangeRow.classList.add('hidden');
     } else if (val === 'first') {
-      els.rangeHintBadge.textContent = `শুধুমাত্র ১ম পেজ কনভার্ট হবে`;
+      els.rangeHintBadge.textContent = `Only page 1 will be converted`;
       if (els.customRangeRow) els.customRangeRow.classList.add('hidden');
     } else if (val === 'first3') {
-      els.rangeHintBadge.textContent = `১ থেকে ${toBengaliNumber(Math.min(3, total))} নম্বর পেজ`;
+      els.rangeHintBadge.textContent = `Pages 1 to ${Math.min(3, total)}`;
       if (els.customRangeRow) els.customRangeRow.classList.add('hidden');
     } else if (val === 'first5') {
-      els.rangeHintBadge.textContent = `১ থেকে ${toBengaliNumber(Math.min(5, total))} নম্বর পেজ`;
+      els.rangeHintBadge.textContent = `Pages 1 to ${Math.min(5, total)}`;
       if (els.customRangeRow) els.customRangeRow.classList.add('hidden');
     } else if (val === 'custom') {
-      els.rangeHintBadge.textContent = `কাস্টম পেজ রেঞ্জ`;
+      els.rangeHintBadge.textContent = `Custom page range`;
       if (els.customRangeRow) els.customRangeRow.classList.remove('hidden');
     }
   }
@@ -795,14 +633,14 @@
     state.filter = 'contrast';
     if (state.mode === 'pdf') await renderPdfPageToCanvas(state.pdfCurrentPage);
     else renderImageToCanvas();
-    showToast('অটো-কন্ট্রাস্ট ফিল্টার প্রয়োগ করা হয়েছে।');
+    showToast('Auto-contrast filter applied.');
   });
 
   els.btnFilterBinarize.addEventListener('click', async () => {
     state.filter = 'binarize';
     if (state.mode === 'pdf') await renderPdfPageToCanvas(state.pdfCurrentPage);
     else renderImageToCanvas();
-    showToast('কালো-সাদা স্পষ্টকরণ ফিল্টার প্রয়োগ করা হয়েছে।');
+    showToast('Black & white sharpen filter applied.');
   });
 
   els.btnResetFilters.addEventListener('click', async () => {
@@ -810,7 +648,7 @@
     state.filter = 'none';
     if (state.mode === 'pdf') await renderPdfPageToCanvas(state.pdfCurrentPage);
     else renderImageToCanvas();
-    showToast('ফিল্টার ও রোটেশন রিসেট হয়েছে।');
+    showToast('Filters and rotation reset.');
   });
 
   // PDF Page Navigation Buttons
@@ -895,7 +733,7 @@
           const namedFile = new File([file], `Pasted-Image-${Date.now()}.png`, { type: file.type });
           setMode('image');
           handleSelectedFile(namedFile);
-          showToast('ক্লিপবোর্ড থেকে ছবি পেস্ট করা হয়েছে!');
+          showToast('Image pasted from clipboard!');
           break;
         }
       }
@@ -909,7 +747,7 @@
     if (state.isProcessing) return;
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showToast('আপনার ব্রাউজারে ক্যামেরা সুবিধা পাওয়া যায়নি।', true);
+        showToast('Camera is not supported in your browser.', true);
         return;
       }
       state.cameraStream = await navigator.mediaDevices.getUserMedia({
@@ -919,7 +757,7 @@
       els.cameraModal.classList.remove('hidden');
     } catch (err) {
       console.error(err);
-      showToast('ক্যামেরা চালু করা সম্ভব হয়নি। পারমিশন চেক করুন।', true);
+      showToast('Could not start camera. Please check permissions.', true);
     }
   });
 
@@ -948,64 +786,8 @@
       closeCameraModal();
       setMode('image');
       handleSelectedFile(capturedFile);
-      showToast('ক্যামেরা থেকে ছবি নেওয়া সম্পন্ন হয়েছে!');
+      showToast('Photo captured from camera!');
     }, 'image/jpeg', 0.95);
-  });
-
-  // -------------------------------------------------------------
-  // Sample Image Generator (Quick Demo Test)
-  // -------------------------------------------------------------
-  els.btnTrySample.addEventListener('click', () => {
-    if (state.isProcessing) return;
-
-    const canvas = document.createElement('canvas');
-    canvas.width = 1000;
-    canvas.height = 620;
-    const ctx = canvas.getContext('2d');
-
-    // Draw document background
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    // Header bar
-    ctx.fillStyle = '#4f46e5';
-    ctx.fillRect(40, 40, canvas.width - 80, 75);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 28px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
-    ctx.fillText('AcmoOCR — Ollama AI ভিশন ডেমো টেস্ট', 60, 88);
-
-    // Document body text
-    ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 22px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
-    ctx.fillText('বাংলা ও ইংরেজি OCR প্যারাগ্রাফ:', 60, 165);
-
-    ctx.font = '19px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
-    const lines = [
-      '১. আমার সোনার বাংলা, আমি তোমায় ভালোবাসি। চিরদিন তোমার আকাশ, তোমার বাতাস।',
-      '২. শিক্ষা জাতির মেরুদণ্ড। আধুনিক প্রযুক্তি ও AI মানুষের কাজকে সহজ ও দ্রুত করেছে।',
-      '৩. AcmoOCR performs high-precision OCR using local Ollama Vision models.',
-      '৪. Optical Character Recognition (OCR) converts images into digital editable text.',
-      '৫. সাইবার ক্যাফে ও অফিশিয়াল কাজ নির্ভুল করতে এটি অত্যন্ত সহায়ক ও কার্যকর।'
-    ];
-
-    let y = 215;
-    lines.forEach(line => {
-      ctx.fillText(line, 60, y);
-      y += 45;
-    });
-
-    // Watermark border
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(40, 40, canvas.width - 80, canvas.height - 80);
-
-    canvas.toBlob(blob => {
-      const sampleFile = new File([blob], 'AcmoOCR-Sample-Demo.png', { type: 'image/png' });
-      setMode('image');
-      handleSelectedFile(sampleFile);
-      showToast('ডেমো ছবি সফলভাবে লোড হয়েছে! এবার কনভার্ট করুন।');
-    }, 'image/png');
   });
 
   // -------------------------------------------------------------
@@ -1015,8 +797,8 @@
     els.progressContainer.classList.remove('hidden');
     els.progressBarFill.style.width = `${Math.max(0, Math.min(100, percent))}%`;
     els.progressPercentage.textContent = `${Math.round(percent)}%`;
-    els.progressStage.textContent = stage || 'প্রসেসিং চলছে...';
-    els.progressDetail.textContent = detail || 'অনুগ্রহ করে কয়েক সেকেন্ড অপেক্ষা করুন...';
+    els.progressStage.textContent = stage || 'Processing...';
+    els.progressDetail.textContent = detail || 'Please wait a few seconds...';
   }
 
   function hideProgress() {
@@ -1037,9 +819,9 @@
     const trimmed = text.trim();
 
     if (!trimmed) {
-      els.countWords.textContent = '০ শব্দ';
-      els.countChars.textContent = '০ অক্ষর';
-      els.countLines.textContent = '০ লাইন';
+      els.countWords.textContent = '0 words';
+      els.countChars.textContent = '0 chars';
+      els.countLines.textContent = '0 lines';
       els.emptyEditorOverlay.classList.remove('hidden');
       return;
     }
@@ -1049,9 +831,9 @@
     const chars = text.length;
     const lines = text.split('\n').length;
 
-    els.countWords.textContent = `${toBengaliNumber(words)} শব্দ`;
-    els.countChars.textContent = `${toBengaliNumber(chars)} অক্ষর`;
-    els.countLines.textContent = `${toBengaliNumber(lines)} লাইন`;
+    els.countWords.textContent = `${words} words`;
+    els.countChars.textContent = `${chars} chars`;
+    els.countLines.textContent = `${lines} lines`;
   }
 
   els.outputText.addEventListener('input', updateTextStats);
@@ -1084,7 +866,7 @@
       .join('\n');
     els.outputText.value = cleaned;
     updateTextStats();
-    showToast('অতিরিক্ত ফাঁকা লাইন মুছে ফেলা হয়েছে!');
+    showToast('Extra blank lines removed!');
   });
 
   // Merge Fragmented Lines
@@ -1097,7 +879,7 @@
       .replace(/[ \t]+/g, ' ');
     els.outputText.value = merged;
     updateTextStats();
-    showToast('ভেঙে যাওয়া লাইনগুলো জোড়া লাগানো হয়েছে!');
+    showToast('Broken lines joined!');
   });
 
   // Find & Replace
@@ -1119,21 +901,21 @@
     const current = els.outputText.value;
     const count = current.split(findStr).length - 1;
     if (count === 0) {
-      showToast('উক্ত শব্দটি খুঁজে পাওয়া যায়নি।', true);
+      showToast('Text not found.', true);
       return;
     }
     els.outputText.value = current.split(findStr).join(replaceStr);
     updateTextStats();
-    showToast(`${toBengaliNumber(count)} টি জায়গায় প্রতিস্থাপন সম্পন্ন হয়েছে!`);
+    showToast(`Replaced ${count} occurrences!`);
   });
 
   // Clear Output
   els.btnClearText.addEventListener('click', () => {
     if (!els.outputText.value.trim()) return;
-    if (confirm('আপনি কি নিশ্চিত যে সম্পূর্ণ টেক্সট মুছে ফেলতে চান?')) {
+    if (confirm('Are you sure you want to clear all text?')) {
       els.outputText.value = '';
       updateTextStats();
-      showToast('টেক্সট ক্লিয়ার করা হয়েছে।');
+      showToast('Text cleared.');
     }
   });
 
@@ -1141,16 +923,16 @@
   els.btnCopyText.addEventListener('click', async () => {
     const text = els.outputText.value;
     if (!text.trim()) {
-      showToast('কপি করার মতো কোনো টেক্সট নেই।', true);
+      showToast('No text to copy.', true);
       return;
     }
     try {
       await navigator.clipboard.writeText(text);
-      showToast('টেক্সট ক্লিপবোর্ডে কপি হয়েছে!');
+      showToast('Text copied to clipboard!');
     } catch {
       els.outputText.select();
       document.execCommand('copy');
-      showToast('টেক্সট কপি হয়েছে!');
+      showToast('Text copied!');
     }
   });
 
@@ -1158,7 +940,7 @@
   els.btnDownloadTxt.addEventListener('click', () => {
     const text = els.outputText.value;
     if (!text.trim()) {
-      showToast('ডাউনলোড করার মতো কোনো লেখা নেই।', true);
+      showToast('No text to download.', true);
       return;
     }
     const blob = new Blob(['\ufeff' + text], { type: 'text/plain;charset=utf-8' });
@@ -1169,14 +951,14 @@
     a.download = `${base}-AcmoOCR.txt`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('TXT ফাইল ডাউনলোড শুরু হয়েছে।');
+    showToast('TXT file download started.');
   });
 
   // Download Word (.doc) formatted for Microsoft Word
   els.btnDownloadDoc.addEventListener('click', () => {
     const text = els.outputText.value;
     if (!text.trim()) {
-      showToast('ডাউনলোড করার মতো কোনো লেখা নেই।', true);
+      showToast('No text to download.', true);
       return;
     }
     const escaped = text
@@ -1214,19 +996,19 @@
     a.download = `${base}-AcmoOCR.doc`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('Word ফাইল (.doc) ডাউনলোড শুরু হয়েছে।');
+    showToast('Word file (.doc) download started.');
   });
 
   // Print Output
   els.btnPrintText.addEventListener('click', () => {
     const text = els.outputText.value;
     if (!text.trim()) {
-      showToast('প্রিন্ট করার জন্য কোনো টেক্সট নেই।', true);
+      showToast('No text to print.', true);
       return;
     }
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
-      showToast('পপ-আপ ব্লকার প্রিন্ট উইন্ডো খুলতে দেয়নি।', true);
+      showToast('Pop-up blocker prevented opening the print window.', true);
       return;
     }
     const escaped = text
@@ -1285,7 +1067,7 @@
       type: state.mode,
       engine: state.engine,
       size: formatBytes(file.size),
-      date: new Date().toLocaleString('bn-BD', {
+      date: new Date().toLocaleString('en-US', {
         dateStyle: 'medium',
         timeStyle: 'short'
       }),
@@ -1295,7 +1077,7 @@
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(0, 40)));
     } catch {
-      showToast('ব্রাউজারের মেমোরি পূর্ণ। পুরোনো হিস্ট্রি ডিলিট করুন।', true);
+      showToast('Browser storage is full. Please delete old history items.', true);
     }
     updateHistoryBadge();
   }
@@ -1303,7 +1085,7 @@
   function updateHistoryBadge() {
     const list = getHistory();
     if (els.historyBadge) {
-      els.historyBadge.textContent = toBengaliNumber(list.length);
+      els.historyBadge.textContent = list.length;
     }
   }
 
@@ -1330,8 +1112,6 @@
       const engineBadge =
         item.engine === 'easyocr'
           ? '🔥 EasyOCR'
-          : item.engine === 'ollama'
-          ? '🦙 Ollama'
           : '⚡ Tesseract';
 
       card.innerHTML = `
@@ -1347,13 +1127,13 @@
             <span>•</span>
             <span>⚙️ ${engineBadge}</span>
             <span>•</span>
-            <span>📝 ${toBengaliNumber(words)} শব্দ</span>
+            <span>📝 ${words} words</span>
           </div>
           <div class="history-preview-snippet">${snippet}</div>
         </div>
         <div class="history-item-actions">
-          <button type="button" class="btn-history-load" data-id="${item.id}">এডিটরে ওপেন ➔</button>
-          <button type="button" class="btn-history-del" data-id="${item.id}" title="মুছে ফেলুন">🗑️</button>
+          <button type="button" class="btn-history-load" data-id="${item.id}">Open in Editor ➔</button>
+          <button type="button" class="btn-history-del" data-id="${item.id}" title="Delete">🗑️</button>
         </div>
       `;
 
@@ -1361,8 +1141,8 @@
         els.outputText.value = item.text;
         updateTextStats();
         switchTab('converter');
-        updateOutputStatus('ready', `হিস্ট্রি থেকে ওপেনকৃত: ${item.name}`);
-        showToast('হিস্ট্রি থেকে লেখা এডিটরে আনা হয়েছে!');
+        updateOutputStatus('ready', `Opened from history: ${item.name}`);
+        showToast('Text loaded from history into editor!');
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
 
@@ -1379,17 +1159,17 @@
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
     renderHistoryList(els.historySearchInput ? els.historySearchInput.value : '');
     updateHistoryBadge();
-    showToast('আইটেমটি হিস্ট্রি থেকে মুছে ফেলা হয়েছে।');
+    showToast('Item deleted from history.');
   }
 
   if (els.btnClearAllHistory) {
     els.btnClearAllHistory.addEventListener('click', () => {
       if (!getHistory().length) return;
-      if (confirm('আপনি কি সমস্ত সেভ করা হিস্ট্রি মুছে ফেলতে চান?')) {
+      if (confirm('Are you sure you want to delete all saved history?')) {
         localStorage.removeItem(STORAGE_KEY);
         renderHistoryList();
         updateHistoryBadge();
-        showToast('সমস্ত হিস্ট্রি মুছে ফেলা হয়েছে!');
+        showToast('All history cleared!');
       }
     });
   }
@@ -1398,105 +1178,6 @@
     els.historySearchInput.addEventListener('input', e => {
       renderHistoryList(e.target.value);
     });
-  }
-
-  // -------------------------------------------------------------
-  // Ollama AI Vision OCR Engine (with Realtime Streaming)
-  // -------------------------------------------------------------
-  function getOllamaPrompt(preset) {
-    switch (preset) {
-      case 'layout':
-        return 'Perform Optical Character Recognition (OCR) on this document image. Transcribe all text verbatim, preserving exact paragraphs, headers, bullet points, and spatial formatting. Accurately transcribe both Bengali (বাংলা) and English text. Return only the extracted text without introductory or concluding conversational chat.';
-      case 'table':
-        return 'Extract all tabular data, tables, invoices, or structured records in this document into clean, formatted Markdown tables. Transcribe all numbers, Bengali (বাংলা) column names, and English text accurately. Return only the Markdown tables and text without conversational filler.';
-      case 'handwritten':
-        return 'Carefully read and transcribe the handwritten text, notes, slips, or receipts in this image. Decode Bengali (বাংলা) and English handwriting accurately using surrounding context. Output only the verbatim transcription without commentary.';
-      case 'verbatim':
-      default:
-        return 'Perform OCR on this image. Extract and transcribe every word, letter, and number accurately. Preserve Bengali (বাংলা) script and English text exactly as written. Return only the extracted text without any conversational preamble or markdown code fences.';
-    }
-  }
-
-  async function recognizeWithOllama(canvas, onChunk) {
-    const model = state.selectedOllamaModel || els.ollamaModelSelect.value;
-    if (!model) {
-      throw new Error('অনুগ্রহ করে Ollama ভিশন মডেল নির্বাচন করুন (যেমন llava বা llama3.2-vision)।');
-    }
-
-    // Convert canvas to base64 JPEG without data URL prefix
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
-    const base64Image = dataUrl.split(',')[1];
-
-    const preset = els.ollamaPromptPreset.value;
-    const prompt = getOllamaPrompt(preset);
-
-    state.abortController = new AbortController();
-
-    const endpoint = getOllamaApiEndpoint('/api/generate');
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: model,
-        prompt: prompt,
-        images: [base64Image],
-        stream: true,
-        options: {
-          temperature: 0.1
-        }
-      }),
-      signal: state.abortController.signal
-    });
-
-    if (!res.ok) {
-      const errText = await res.text();
-      let errMsg = `Ollama API Error (${res.status})`;
-      try {
-        const parsed = JSON.parse(errText);
-        if (parsed.error) errMsg = parsed.error;
-      } catch {}
-
-      if (res.status === 402 || errMsg.includes('not included in your free usage') || errMsg.includes('Payment Required')) {
-        throw new Error(
-          `মডেল "${model}" একটি Ollama ক্লাউড মডেল, যার জন্য পেইড ক্রেডিট প্রয়োজন (402 Payment Required)। সম্পূর্ণ বিনামূল্যে ও অফলাইনে OCR করতে উপরে 'Tesseract.js' ইঞ্জিন বেছে নিন, অথবা টার্মিনালে 'ollama run llava' বা 'ollama run llava-phi3' ডাউনলোড করে লোকাল মডেল ব্যবহার করুন।`
-        );
-      }
-      if (res.status === 502 || errMsg.includes('lookup ollama.com') || errMsg.includes('no such host')) {
-        throw new Error(
-          `Ollama ক্লাউড সার্ভারের সাথে সংযোগ বিচ্ছিন্ন (502 Bad Gateway)। ইন্টারনেট সংযোগ নেই অথবা ollama.com পৌঁছানো যাচ্ছে না। অফলাইনে ব্যবহারের জন্য উপরে 'Tesseract.js' সিলেক্ট করুন অথবা লোকাল Vision মডেল ব্যবহার করুন।`
-        );
-      }
-      throw new Error(errMsg);
-    }
-
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder('utf-8');
-    let fullText = '';
-    let buffer = '';
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop(); // keep unfinished line
-
-      for (const line of lines) {
-        if (!line.trim()) continue;
-        try {
-          const json = JSON.parse(line);
-          if (json.response) {
-            fullText += json.response;
-            if (onChunk) onChunk(json.response, fullText);
-          }
-        } catch (e) {
-          // line might be partial
-        }
-      }
-    }
-
-    return fullText;
   }
 
   // -------------------------------------------------------------
@@ -1609,22 +1290,21 @@
     s = s.replace(/([অ-হড়-য়া-ৌ্০-৯])\s*\/(\s|$|\n)/gu, '$1।$2');
 
     // 2. Re-attach detached vowel signs (Kar):
-    // Sometimes OCR separates consonant and vowel with a space, e.g. "ব া ং ল া" -> "বাংলা"
+    // Sometimes OCR separates consonant and vowel signs with a space
     s = s.replace(/([অ-হড়-য়])\s+([ািীুূৃেৈোৌ])/gu, '$1$2');
     s = s.replace(/([অ-হড়-য়])\s+([ািীুূৃেৈোৌ])/gu, '$1$2');
 
-    // 3. Re-attach detached halant / hasanta (্) in compound characters (juktakhors):
-    // e.g. "ক ্ ত" -> "ক্ত", "ন ্ দ" -> "ন্দ"
+    // 3. Re-attach detached halant / hasanta in compound characters (juktakhors):
     s = s.replace(/([অ-হড়-য়])\s*্\s*([অ-হড়-য়])/gu, '$1্$2');
     s = s.replace(/([অ-হড়-য়]্)\s+([অ-হড়-য়])/gu, '$1$2');
 
-    // 4. Re-attach detached diacritics: Chandrabindu (ঁ), Anusvara (ং), Visarga (ঃ)
+    // 4. Re-attach detached diacritics: Chandrabindu, Anusvara, Visarga
     s = s.replace(/([অ-হড়-য়া-ৌ্])\s+([ঁংঃ])/gu, '$1$2');
 
-    // 5. Fix Khanda-ta (ৎ):
+    // 5. Fix Khanda-ta:
     s = s.replace(/([অ-হড়-য়া-ৌ])\s*(\?['’]|ৎ\b)/gu, '$1ৎ');
 
-    // 6. Fix zero (০) in Bengali numbers (misread as 'o', 'O', or '0'):
+    // 6. Fix zero in Bengali numbers (misread as 'o', 'O', or '0'):
     s = s.replace(/([০-৯])[oO0](?=[০-৯])/gu, '$1০');
     s = s.replace(/([০-৯])[oO0](?=\s|[।,\-\/])/gu, '$1০');
     s = s.replace(/(^|\s|[।,\-\/])[oO0](?=[০-৯])/gu, '$1০');
@@ -1658,7 +1338,7 @@
 
     if (!res.ok) {
       const errText = await res.text();
-      let errMsg = `EasyOCR সার্ভার এরর (${res.status})`;
+      let errMsg = `EasyOCR server error (${res.status})`;
       try {
         const parsed = JSON.parse(errText);
         if (parsed.error) errMsg = parsed.error;
@@ -1668,7 +1348,7 @@
 
     const data = await res.json();
     if (!data.success && data.error) {
-      throw new Error(`EasyOCR ব্যর্থ হয়েছে: ${data.error}`);
+      throw new Error(`EasyOCR failed: ${data.error}`);
     }
 
     const imgW = data.imageWidth || canvas.width || 1;
@@ -1713,17 +1393,17 @@
     const logHandler = m => {
       if (state.cancelRequested) return;
       if (m.status === 'loading tesseract core') {
-        showProgress(10, 'ইঞ্জিন লোড হচ্ছে...', 'Tesseract Core প্রসেসর চালু হচ্ছে...');
+        showProgress(10, 'Loading engine...', 'Starting Tesseract Core processor...');
       } else if (m.status === 'loading language traineddata') {
         const p = Math.round((m.progress || 0) * 100);
-        const modeLabel = accuracyMode === 'best' ? 'হাই-কোয়ালিটি tessdata_best' : 'স্ট্যান্ডার্ড';
+        const modeLabel = accuracyMode === 'best' ? 'High-quality tessdata_best' : 'Standard';
         showProgress(
           15 + (m.progress || 0) * 35,
-          'ডিকশনারি ডাউনলোড হচ্ছে...',
-          `${modeLabel} মডেল লোড হচ্ছে (${p}%)...`
+          'Downloading dictionary...',
+          `Loading ${modeLabel} model (${p}%)...`
         );
       } else if (m.status === 'initializing tesseract' || m.status === 'initialized tesseract') {
-        showProgress(55, 'ইনিশিয়ালাইজ করা হচ্ছে...', 'অপটিক্যাল রিকগনিশন শুরু হচ্ছে...');
+        showProgress(55, 'Initializing...', 'Starting optical recognition...');
       } else if (m.status === 'recognizing text') {
         if (onProgress) onProgress(m.progress || 0);
       }
@@ -1767,7 +1447,7 @@
         tessData = fallbackRes.data;
         extractedText = fallbackRes.data && fallbackRes.data.text ? fallbackRes.data.text : '';
       } catch (fallbackErr) {
-        throw new Error(`Tesseract OCR ত্রুটি: ${fallbackErr.message || fallbackErr}`);
+        throw new Error(`Tesseract OCR error: ${fallbackErr.message || fallbackErr}`);
       }
     } finally {
       if (worker) {
@@ -1939,13 +1619,12 @@
     state.isProcessing = true;
     state.cancelRequested = false;
     els.convertBtn.disabled = true;
-    updateOutputStatus('processing', 'প্রসেসিং চলছে...');
+    updateOutputStatus('processing', 'Processing...');
 
     let extractedText = '';
     const isEasyOcr = state.engine === 'easyocr';
-    const isOllama = state.engine === 'ollama';
 
-    // Clear output editor for live streaming
+    // Clear output editor
     els.outputText.value = '';
     updateTextStats();
 
@@ -1954,31 +1633,24 @@
         const canvas = state.docCanvas;
 
         if (isEasyOcr) {
-          showProgress(20, 'EasyOCR ডিপ-লার্নিং শুরু হচ্ছে...', 'CRAFT মডেল দিয়ে টেক্সট এলাকা ডিটেক্ট হচ্ছে...');
+          showProgress(20, 'Starting EasyOCR deep learning...', 'Detecting text regions with CRAFT model...');
           const lang = els.easyOcrLanguageSelect ? els.easyOcrLanguageSelect.value : 'bn+en';
           const paragraph = els.easyOcrParagraphMode ? els.easyOcrParagraphMode.value === 'paragraph' : true;
-          showProgress(55, 'EasyOCR নিউরাল রিকগনিশন...', 'বাংলা/ইংরেজি অক্ষর ও বাক্য এক্সট্রাক্ট হচ্ছে...');
+          showProgress(55, 'EasyOCR neural recognition...', 'Extracting Bengali/English characters and sentences...');
           const ocrRes = await recognizeCanvasWithEasyOCR(canvas, lang, paragraph);
           extractedText = ocrRes.text;
           state.pageBoxes['image'] = ocrRes.boxes;
           updateSelectionTrackerDisplay('image');
           els.outputText.value = extractedText;
           updateTextStats();
-        } else if (isOllama) {
-          showProgress(15, 'Ollama AI ভিশন শুরু হচ্ছে...', 'ছবি এনালাইসিস ও টেক্সট রিডিং চলছে...');
-          extractedText = await recognizeWithOllama(canvas, (chunk, full) => {
-            els.outputText.value = full;
-            updateTextStats();
-            showProgress(60, 'Ollama টেক্সট স্ট্রিমিং...', 'লাইভ টেক্সট জেনারেট হচ্ছে...');
-          });
         } else {
-          showProgress(5, 'ছবি প্রসেস করা হচ্ছে...', 'কন্ট্রাস্ট ও রেজোলিউশন চেক হচ্ছে...');
+          showProgress(5, 'Processing image...', 'Checking contrast and resolution...');
           const lang = els.languageSelect.value;
           const ocrRes = await recognizeCanvasWithTesseract(canvas, lang, p => {
             showProgress(
               55 + p * 42,
-              'টেক্সট রিকগনিশন চলছে...',
-              `অক্ষর ও যুক্তাক্ষর পড়া হচ্ছে (${Math.round(p * 100)}%)...`
+              'Recognizing text...',
+              `Reading characters (${Math.round(p * 100)}%)...`
             );
           });
           extractedText = ocrRes.text;
@@ -1990,7 +1662,7 @@
       } else {
         // PDF Conversion
         if (!state.pdfDoc) {
-          throw new Error('পিডিএফ ডকুমেন্ট লোড হয়নি। আবার আপলোড করুন।');
+          throw new Error('PDF document not loaded. Please upload again.');
         }
 
         const total = state.pdfTotalPages || 1;
@@ -2026,8 +1698,8 @@
           const basePercent = (idx / totalToProcess) * 90;
           showProgress(
             basePercent + 5,
-            `পৃষ্ঠা ${toBengaliNumber(pNum)} এর প্রসেসিং চলছে (${toBengaliNumber(idx + 1)}/${toBengaliNumber(totalToProcess)})...`,
-            'টেক্সট এক্সট্রাক্ট করা হচ্ছে...'
+            `Processing page ${pNum} (${idx + 1}/${totalToProcess})...`,
+            'Extracting text...'
           );
 
           const page = await state.pdfDoc.getPage(pNum);
@@ -2050,8 +1722,8 @@
             if (isEasyOcr) {
               showProgress(
                 basePercent + 15,
-                `পৃষ্ঠা ${toBengaliNumber(pNum)}: EasyOCR ডিপ-লার্নিং স্ক্যানিং...`,
-                'ডিপ-লার্নিং মডেল দিয়ে পেজ পড়া হচ্ছে...'
+                `Page ${pNum}: EasyOCR deep learning scanning...`,
+                'Reading page with deep learning model...'
               );
               const lang = els.easyOcrLanguageSelect ? els.easyOcrLanguageSelect.value : 'bn+en';
               const paragraph = els.easyOcrParagraphMode ? els.easyOcrParagraphMode.value === 'paragraph' : true;
@@ -2062,23 +1734,14 @@
               if (ocrRes.boxes && ocrRes.boxes.length > 0) {
                 state.pageBoxes[pNum] = ocrRes.boxes;
               }
-            } else if (isOllama) {
-              showProgress(
-                basePercent + 15,
-                `পৃষ্ঠা ${toBengaliNumber(pNum)}: Ollama Vision রিডিং...`,
-                'AI মডেল দিয়ে পেজ স্ক্যান হচ্ছে...'
-              );
-              pageText = await recognizeWithOllama(highResCanvas, (chunk, full) => {
-                showProgress(basePercent + 40, `পৃষ্ঠা ${toBengaliNumber(pNum)} লাইভ স্ট্রিমিং...`, 'পড়া হচ্ছে...');
-              });
             } else {
               const lang = els.languageSelect.value;
               const ocrRes = await recognizeCanvasWithTesseract(highResCanvas, lang, p => {
                 const span = 80 / totalToProcess;
                 showProgress(
                   basePercent + 10 + p * span,
-                  `পৃষ্ঠা ${toBengaliNumber(pNum)} রিকগনিশন চলছে...`,
-                  `পড়া হচ্ছে (${Math.round(p * 100)}%)...`
+                  `Page ${pNum} recognition in progress...`,
+                  `Reading (${Math.round(p * 100)}%)...`
                 );
               });
               if (ocrRes.text && ocrRes.text.trim()) {
@@ -2094,7 +1757,7 @@
             updateSelectionTrackerDisplay(pNum);
           }
 
-          results.push(`--- পৃষ্ঠা ${toBengaliNumber(pNum)} ---\n${pageText.trim()}`);
+          results.push(`--- Page ${pNum} ---\n${pageText.trim()}`);
           els.outputText.value = results.join('\n\n');
           updateTextStats();
         }
@@ -2103,33 +1766,33 @@
       }
 
       if (state.cancelRequested) {
-        showToast('কনভার্সন থামানো হয়েছে।');
-        updateOutputStatus('ready', 'কনভার্সন বাতিল হয়েছে');
+        showToast('Conversion stopped.');
+        updateOutputStatus('ready', 'Conversion cancelled');
         return;
       }
 
-      showProgress(100, 'সম্পূর্ণ হয়েছে!', 'টেক্সট এডিটরের জন্য প্রস্তুত!');
+      showProgress(100, 'Completed!', 'Ready for text editor!');
 
       if (extractedText.trim()) {
         els.outputText.value = extractedText;
         updateTextStats();
         saveToHistory(state.file, extractedText);
-        showToast('অভিনন্দন! সফলভাবে টেক্সট রূপান্তর হয়েছে।');
-        updateOutputStatus('ready', `সফলভাবে রূপান্তর সম্পন্ন (${state.file.name})`);
+        showToast('Text converted successfully!');
+        updateOutputStatus('ready', `Conversion completed (${state.file.name})`);
       } else {
-        els.outputText.value = 'কোনো পাঠযোগ্য লেখা পাওয়া যায়নি। অনুগ্রহ করে আরও স্পষ্ট ও সোজা ছবি দিয়ে চেষ্টা করুন।';
+        els.outputText.value = 'No readable text found. Please try again with a clearer, straighter image.';
         updateTextStats();
-        showToast('কোনো লেখা শনাক্ত করা যায়নি। স্পষ্ট ছবি দিন।', true);
-        updateOutputStatus('error', 'কোনো লেখা পাওয়া যায়নি');
+        showToast('No text detected. Please provide a clearer image.', true);
+        updateOutputStatus('error', 'No text found');
       }
     } catch (err) {
       console.error(err);
       if (err.name === 'AbortError') {
-        showToast('কনভার্সন থামানো হয়েছে।');
-        updateOutputStatus('ready', 'প্রসেস থামানো হয়েছে');
+        showToast('Conversion stopped.');
+        updateOutputStatus('ready', 'Process stopped');
       } else {
-        showToast(err.message || 'ওসিআর করার সময় সমস্যা হয়েছে।', true);
-        updateOutputStatus('error', 'রূপান্তর ব্যর্থ হয়েছে');
+        showToast(err.message || 'An error occurred during OCR.', true);
+        updateOutputStatus('error', 'Conversion failed');
       }
     } finally {
       state.isProcessing = false;
@@ -2146,7 +1809,7 @@
       if (state.abortController) {
         state.abortController.abort();
       }
-      showToast('থামানোর অনুরোধ পাঠানো হয়েছে...');
+      showToast('Stop request sent...');
     }
   });
 
@@ -2219,28 +1882,28 @@
 
     if (boxes.length > 0) {
       const isNative = boxes[0].source === 'native';
-      const sourceLabel = isNative ? 'PDF টেক্সট লেয়ার' : (boxes[0].source === 'easyocr' ? 'EasyOCR ডিপ-লার্নিং' : 'Tesseract');
+      const sourceLabel = isNative ? 'PDF Text Layer' : (boxes[0].source === 'easyocr' ? 'EasyOCR Deep Learning' : 'Tesseract');
       els.selectionCountPill.className = 'selection-count-pill';
-      els.selectionCountPill.textContent = `✓ ${toBengaliNumber(boxes.length)}টি সিলেক্টেড`;
-      els.selectionStatusSubtext.textContent = `উৎস: ${sourceLabel} | ১০০% টেক্সট শনাক্ত হয়েছে। যাচাই করতে হাইলাইট বা ইন্সপেক্টর দেখুন।`;
+      els.selectionCountPill.textContent = `✓ ${boxes.length} Selected`;
+      els.selectionStatusSubtext.textContent = `Source: ${sourceLabel} | 100% text detected. Check highlights or inspector to verify.`;
     } else {
       els.selectionCountPill.className = 'selection-count-pill empty';
-      els.selectionCountPill.textContent = '০টি সিলেক্টেড (স্ক্যান পাতা)';
-      els.selectionStatusSubtext.textContent = 'পাতাটিতে ইমেজ রয়েছে। "টেক্সট রূপান্তর করুন" বাটনে চাপলে OCR প্রতিটি লেখা সিলেক্ট করবে।';
+      els.selectionCountPill.textContent = '0 Selected (Scanned Page)';
+      els.selectionStatusSubtext.textContent = 'This page contains an image. Click "Convert Text" to run OCR and select text.';
     }
 
     renderHighlightBoxes(els.textHighlightOverlay, boxes, box => {
-      showToast(`সিলেক্টেড (${Math.round((box.confidence || 1) * 100)}%): "${box.text.substring(0, 35)}${box.text.length > 35 ? '...' : ''}"`);
+      showToast(`Selected (${Math.round((box.confidence || 1) * 100)}%): "${box.text.substring(0, 35)}${box.text.length > 35 ? '...' : ''}"`);
     });
   }
 
   function showInspectTooltip(e, box, index) {
     if (!els.textInspectTooltip) return;
     const conf = Math.round((box.confidence || 1) * 100);
-    const src = box.source === 'native' ? 'PDF টেক্সট লেয়ার' : (box.source === 'easyocr' ? 'EasyOCR' : 'Tesseract');
+    const src = box.source === 'native' ? 'PDF Text Layer' : (box.source === 'easyocr' ? 'EasyOCR' : 'Tesseract');
     els.textInspectTooltip.innerHTML = `
       <div style="font-size: 10px; color: #94a3b8; font-weight: 700; margin-bottom: 3px;">
-        সিলেকশন #${toBengaliNumber(index)} • ${toBengaliNumber(conf)}% নিশ্চিত (${src})
+        Selection #${index} • ${conf}% confidence (${src})
       </div>
       <div style="font-weight: 600; color: #38bdf8; font-size: 12.5px;">
         ${escapeHtml(box.text)}
@@ -2267,7 +1930,7 @@
 
   function toggleHighlights() {
     state.showHighlights = !state.showHighlights;
-    const activeText = state.showHighlights ? 'হাইলাইট অন' : 'হাইলাইট অফ';
+    const activeText = state.showHighlights ? 'Highlights On' : 'Highlights Off';
 
     if (els.btnToggleHighlights) {
       els.btnToggleHighlights.classList.toggle('active', state.showHighlights);
@@ -2293,11 +1956,11 @@
     state.inspectorScale = 1.0;
 
     if (state.mode === 'pdf') {
-      els.inspectorModalTitle.textContent = `পিডিএফ পৃষ্ঠা ${toBengaliNumber(state.pdfCurrentPage)} এর টেক্সট সিলেকশন ইন্সপেক্টর`;
-      els.inspectorSubtitle.textContent = `মোট ${toBengaliNumber(state.pdfTotalPages)} পৃষ্ঠার মধ্যে পৃষ্ঠা ${toBengaliNumber(state.pdfCurrentPage)} এর প্রত্যেকটি টেক্সট সিলেকশন যাচাই করুন`;
+      els.inspectorModalTitle.textContent = `PDF Page ${state.pdfCurrentPage} Text Selection Inspector`;
+      els.inspectorSubtitle.textContent = `Verify each text selection on page ${state.pdfCurrentPage} of ${state.pdfTotalPages}`;
     } else {
-      els.inspectorModalTitle.textContent = `ছবির টেক্সট সিলেকশন ও রিকগনিশন ইন্সপেক্টর`;
-      els.inspectorSubtitle.textContent = `ছবি থেকে প্রতিটি অক্ষর ও বাক্য সঠিকভাবে সিলেক্ট হয়েছে কিনা যাচাই করুন`;
+      els.inspectorModalTitle.textContent = `Image Text Selection & Recognition Inspector`;
+      els.inspectorSubtitle.textContent = `Verify that every character and sentence from the image is accurately selected`;
     }
 
     els.pageInspectorModal.classList.remove('hidden');
@@ -2346,15 +2009,15 @@
     });
 
     // Populate sidebar drawer
-    els.drawerItemCount.textContent = `${toBengaliNumber(boxes.length)}টি`;
-    els.coveragePercentLabel.textContent = allBoxes.length > 0 ? '১০০% দৃশ্যমান' : '০%';
+    els.drawerItemCount.textContent = `${boxes.length} items`;
+    els.coveragePercentLabel.textContent = allBoxes.length > 0 ? '100% Visible' : '0%';
     els.coverageBarFill.style.width = allBoxes.length > 0 ? '100%' : '0%';
 
     els.inspectorTextList.innerHTML = '';
     if (boxes.length === 0) {
       els.inspectorTextList.innerHTML = `
         <div style="text-align: center; padding: 25px 15px; color: var(--text-muted); font-size: 12px;">
-          ${allBoxes.length === 0 ? '⚠️ এই পেজে এখনও কোনো টেক্সট সিলেক্ট হয়নি। মেইন স্ক্রিনে "টেক্সট রূপান্তর করুন" বাটনে চাপুন।' : '🔍 কোনো টেক্সট মেলেনি।'}
+          ${allBoxes.length === 0 ? '⚠️ No text selected on this page yet. Click "Convert Text" on the main screen.' : '🔍 No matching text found.'}
         </div>
       `;
       return;
@@ -2367,22 +2030,22 @@
       const conf = Math.round((b.confidence || 1) * 100);
 
       item.innerHTML = `
-        <span class="inspector-item-num">${toBengaliNumber(idx + 1)}</span>
+        <span class="inspector-item-num">${idx + 1}</span>
         <div class="inspector-item-content">
           <span class="inspector-item-text">${escapeHtml(b.text)}</span>
           <div class="inspector-item-meta">
-            <span class="inspector-item-conf">✓ ${toBengaliNumber(conf)}% নিশ্চিত</span>
+            <span class="inspector-item-conf">✓ ${conf}% confidence</span>
             <span>•</span>
-            <span>${b.source === 'native' ? 'লেয়ার' : 'OCR'}</span>
+            <span>${b.source === 'native' ? 'Layer' : 'OCR'}</span>
           </div>
         </div>
-        <button type="button" class="btn-item-copy" title="এই বাক্যটি কপি করুন">📋</button>
+        <button type="button" class="btn-item-copy" title="Copy this text">📋</button>
       `;
 
       item.querySelector('.btn-item-copy').addEventListener('click', e => {
         e.stopPropagation();
         navigator.clipboard.writeText(b.text);
-        showToast('ক্লিপবোর্ডে কপি হয়েছে!');
+        showToast('Copied to clipboard!');
       });
 
       item.addEventListener('mouseenter', () => {
@@ -2467,12 +2130,12 @@
     els.btnInspectorCopyAll.addEventListener('click', () => {
       const boxes = state.pageBoxes[state.inspectorPageNum] || [];
       if (boxes.length === 0) {
-        showToast('কপি করার মতো কোনো টেক্সট নেই।', true);
+        showToast('No text to copy.', true);
         return;
       }
       const full = boxes.map(b => b.text).join('\n');
       navigator.clipboard.writeText(full);
-      showToast('এই পেজের সমস্ত টেক্সট কপি হয়েছে!');
+      showToast('All text on this page copied!');
     });
   }
 
@@ -2480,16 +2143,33 @@
     els.pdfRangeSelect.addEventListener('change', updatePdfRangeHint);
   }
 
-  // Initialize App
+  // =============================================================
+  // Desktop App Behavior (Prevent browser context menu & shortcuts)
+  // =============================================================
+  document.addEventListener('contextmenu', e => {
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target.isContentEditable) {
+      return;
+    }
+    e.preventDefault();
+  });
+
+  document.addEventListener('keydown', e => {
+    // Prevent browser "Save Webpage" (Ctrl+S), "View Source" (Ctrl+U), and accidental F5 reload
+    if ((e.ctrlKey && (e.key === 's' || e.key === 'S' || e.key === 'u' || e.key === 'U')) || e.key === 'F5') {
+      e.preventDefault();
+    }
+  });
+
+  window.addEventListener('dragover', e => e.preventDefault());
+  window.addEventListener('drop', e => e.preventDefault());
+
+  // Initialize OCR engine and app
+  checkEasyOcrStatus();
   updateHistoryBadge();
   setMode('image');
   setEngine(state.engine || 'easyocr');
-  updateOutputStatus('ready', 'ফাইল দেওয়ার অপেক্ষায়...');
+  updateOutputStatus('ready', 'Waiting for file...');
   updateTextStats();
-
-  // Initial connection check to Ollama
-  setTimeout(() => {
-    checkOllamaConnection(false);
-  }, 300);
 
 })();

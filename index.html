@@ -1,76 +1,63 @@
 <!DOCTYPE html>
-<html lang="bn">
+<html lang="en" translate="no" class="notranslate">
 <head>
   <meta charset="UTF-8" />
+  <meta name="google" content="notranslate" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#4f46e5" />
-  <title>AcmoOCR — Ollama AI Vision ও বাংলা-ইংরেজি OCR কনভার্টার</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%234F46E5'/%3E%3Cpath d='M9 7.5H19L24 12.5V24.5H9V7.5Z' stroke='%23FFF' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M19 7.5V12.5H24' stroke='%23FFF' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M12 16.5H20M12 20.5H17' stroke='%23FFF' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <title>AcmoOCR — Smart Bengali &amp; English OCR Converter</title>
+  <link rel="icon" type="image/png" href="Icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=2.6" />
   <!-- PDF.js CDN -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <!-- Tesseract.js CDN (as fallback offline engine) -->
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
 <body>
+
   <div class="app-layout">
     <!-- Sidebar Navigation -->
     <aside class="sidebar" id="sidebar">
       <div class="brand-header">
         <div class="brand-logo">
-          <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect width="32" height="32" rx="10" fill="url(#brandGrad)" />
-            <path d="M9 7.5H19L24 12.5V24.5H9V7.5Z" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
-            <path d="M19 7.5V12.5H24" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
-            <path d="M12 16.5H20M12 20.5H17" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
-            <defs>
-              <linearGradient id="brandGrad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#4F46E5"/>
-                <stop offset="1" stop-color="#7C3AED"/>
-              </linearGradient>
-            </defs>
-          </svg>
+          <img src="Icon.png" alt="AcmoOCR Logo" style="width: 100%; height: 100%; object-fit: cover; border-radius: 10px;" />
         </div>
         <div class="brand-title">
           <span class="brand-name">Acmo<strong>OCR</strong></span>
-          <span class="brand-subtitle">Ollama AI & Local OCR</span>
+          <span class="brand-subtitle">Hybrid Local OCR</span>
         </div>
       </div>
 
       <nav class="nav-menu">
-        <span class="nav-section-title">মেন্যু / MENU</span>
+        <span class="nav-section-title">MENU</span>
         <button class="nav-btn active" data-tab="converter">
           <span class="nav-btn-icon">⚡</span>
-          <span class="nav-btn-text">কনভার্টার <small>Converter</small></span>
+          <span class="nav-btn-text">Converter <small>Image &amp; PDF OCR</small></span>
         </button>
         <button class="nav-btn" data-tab="history">
           <span class="nav-btn-icon">🕒</span>
-          <span class="nav-btn-text">হিস্ট্রি <small>History</small></span>
+          <span class="nav-btn-text">History <small>Recent Exports</small></span>
           <span class="nav-badge" id="historyBadge">0</span>
-        </button>
-        <button class="nav-btn" data-tab="ollamaSettings">
-          <span class="nav-btn-icon">🦙</span>
-          <span class="nav-btn-text">Ollama সেটিংস <small>AI Settings</small></span>
         </button>
         <button class="nav-btn" data-tab="help">
           <span class="nav-btn-icon">💡</span>
-          <span class="nav-btn-text">সহায়িকা <small>Tips & Help</small></span>
+          <span class="nav-btn-text">Tips &amp; Help <small>User Guide</small></span>
         </button>
       </nav>
 
       <div class="sidebar-info-card">
         <div class="info-card-header">
           <span class="pulse-indicator"></span>
-          <strong>Ollama AI ভিশন সক্ষম</strong>
+          <strong>Deep-Learning OCR</strong>
         </div>
-        <p>Ollama-এর Vision মডেল দিয়ে জটিল বাংলা ও ইংরেজি হাতের লেখা, টেবিল ও ঝাপসা পেপার নিখুঁতভাবে কনভার্ট করুন।</p>
+        <p>Convert Bengali &amp; English documents, receipts, book pages, and scanned PDFs accurately and offline.</p>
       </div>
 
       <div class="sidebar-footer">
-        <span>AcmoOCR v2.5 • Ollama Edition</span>
+        <span>AcmoOCR v2.6 • Desktop Edition</span>
       </div>
     </aside>
 
@@ -81,24 +68,15 @@
         <div class="topbar-left">
           <button class="mobile-menu-toggle" id="mobileMenuToggle" aria-label="Toggle menu">☰</button>
           <div class="breadcrumb">
-            <span>ওয়ার্কস্পেস</span>
+            <span>Workspace</span>
             <span class="crumb-sep">/</span>
-            <strong id="activeBreadcrumb">কনভার্টার (Converter)</strong>
+            <strong id="activeBreadcrumb">Converter</strong>
           </div>
         </div>
 
         <div class="topbar-right">
-          <!-- Live Ollama Connectivity Badge -->
-          <div class="ollama-live-status-pill" id="ollamaStatusPill" title="Ollama সার্ভার স্ট্যাটাস">
-            <span class="ollama-status-dot disconnected" id="ollamaTopDot"></span>
-            <span id="ollamaTopText">Ollama চেকিং...</span>
-          </div>
-
-          <button class="header-action-btn" id="btnTrySample" title="একটি ডেমো ছবি দিয়ে তাৎক্ষণিক পরীক্ষা করুন">
-            <span>🧪</span> ডেমো ট্রাই
-          </button>
-          <span class="privacy-badge" title="সম্পূর্ণ ব্রাউজার বা নিজস্ব মেশিনে লোকাল প্রসেসিং">
-            <span class="lock-icon">🔒</span> লোকাল ও প্রাইভেট
+          <span class="privacy-badge" title="100% local processing on your machine">
+            <span class="lock-icon">🔒</span> Local &amp; Private
           </span>
         </div>
       </header>
@@ -111,14 +89,14 @@
           <!-- Page Header Banner -->
           <div class="page-banner">
             <div class="banner-text">
-              <span class="banner-tag">🦙 OLLAMA AI VISION + HYBRID OCR</span>
-              <h1>Ollama দিয়ে <span>অত্যন্ত নিখুঁত OCR</span></h1>
-              <p>বাংলা ও ইংরেজি যে কোনো ছবি, রসিদ, টেবিল, বইয়ের পাতা বা হাতের লেখা AI Vision মডেল দিয়ে দ্রুত ও সঠিকভাবে টেক্সটে রূপান্তর করুন।</p>
+              <span class="banner-tag">🔥 EASYOCR + TESSERACT HYBRID OCR</span>
+              <h1>High-Accuracy OCR with <span>Deep Learning</span></h1>
+              <p>Quickly and accurately convert any Bengali or English image, receipt, book page, or scanned PDF into editable text.</p>
             </div>
             <div class="banner-quick-features">
-              <div class="mini-feature"><span class="mf-icon">🦙</span> লাইভ টোকেন স্ট্রিমিং</div>
-              <div class="mini-feature"><span class="mf-icon">🇧🇩</span> বাংলা ও ইংরেজি নির্ভুল রিকগনিশন</div>
-              <div class="mini-feature"><span class="mf-icon">📊</span> টেবিল ও ফর্ম্যাট প্রিজারভেশন</div>
+              <div class="mini-feature"><span class="mf-icon">🔥</span> EasyOCR Deep Learning</div>
+              <div class="mini-feature"><span class="mf-icon">🌐</span> Bengali &amp; English Recognition</div>
+              <div class="mini-feature"><span class="mf-icon">📑</span> Word &amp; PDF Export</div>
             </div>
           </div>
 
@@ -129,39 +107,32 @@
             <div class="card-panel input-panel">
               <div class="panel-header">
                 <div class="panel-title-wrap">
-                  <span class="step-circle">১</span>
+                  <span class="step-circle">1</span>
                   <div>
-                    <h3>ফাইল ইনপুট ও ইঞ্জিন নির্বাচন</h3>
-                    <span class="subtext">ছবি, পিডিএফ বা ক্যামেরা থেকে ডকুমেন্ট দিন</span>
+                    <h3>File Input &amp; Engine Selection</h3>
+                    <span class="subtext">Provide a document from image, PDF, or camera</span>
                   </div>
                 </div>
               </div>
 
-              <!-- OCR Engine Selector (Ollama vs Tesseract) -->
+              <!-- OCR Engine Selector (EasyOCR vs Tesseract) -->
               <div class="engine-selector-box">
                 <div class="engine-title">
-                  <span>⚙️ ওসিআর ইঞ্জিন বেছে নিন (OCR Engine)</span>
+                  <span>⚙️ Select OCR Engine</span>
                 </div>
                 <div class="engine-toggle-grid">
                   <button type="button" class="engine-btn active" id="engineEasyOcr" data-engine="easyocr">
                     <span class="engine-badge-icon">🔥</span>
                     <div class="engine-info">
                       <strong>EasyOCR (Python)</strong>
-                      <small>ডিপ-লার্নিং, বাংলা ও ইংরেজি OCR</small>
-                    </div>
-                  </button>
-                  <button type="button" class="engine-btn" id="engineOllama" data-engine="ollama">
-                    <span class="engine-badge-icon">🦙</span>
-                    <div class="engine-info">
-                      <strong>Ollama AI Vision</strong>
-                      <small>সবচেয়ে নিখুঁত, টেবিল ও হাতের লেখা</small>
+                      <small>Deep-learning, Bengali &amp; English OCR</small>
                     </div>
                   </button>
                   <button type="button" class="engine-btn" id="engineTesseract" data-engine="tesseract">
                     <span class="engine-badge-icon">⚡</span>
                     <div class="engine-info">
                       <strong>Tesseract.js</strong>
-                      <small>দ্রুত, লোকাল ব্রাউজার অফলাইন</small>
+                      <small>Fast, local offline engine</small>
                     </div>
                   </button>
                 </div>
@@ -170,18 +141,18 @@
               <!-- Input Mode Tabs (Image / PDF / Camera) -->
               <div class="mode-tabs" role="tablist">
                 <button class="mode-tab-btn active" data-mode="image">
-                  <span>🖼️</span> ছবি (Image)
+                  <span>🖼️</span> Image
                 </button>
                 <button class="mode-tab-btn" data-mode="pdf">
-                  <span>📄</span> পিডিএফ (PDF)
+                  <span>📄</span> PDF
                 </button>
                 <button class="mode-tab-btn" id="btnModeCamera">
-                  <span>📷</span> ক্যামেরা (Camera)
+                  <span>📷</span> Camera
                 </button>
               </div>
 
               <!-- Drop & Upload Zone -->
-              <div class="dropzone" id="dropZone" tabindex="0" role="button" aria-label="ফাইল আপলোড করুন">
+              <div class="dropzone" id="dropZone" tabindex="0" role="button" aria-label="Upload file">
                 <input type="file" id="fileInput" hidden accept="image/png,image/jpeg,image/webp,image/bmp,image/tiff" />
                 
                 <div class="dropzone-empty-content" id="dropzoneEmpty">
@@ -192,14 +163,14 @@
                       <line x1="12" y1="3" x2="12" y2="15"></line>
                     </svg>
                   </div>
-                  <h4>এখানে ফাইল টেনে আনুন অথবা ক্লিক করুন</h4>
+                  <h4>Drag &amp; drop a file here or click to browse</h4>
                   <p class="dropzone-hint">
-                    সাপোর্ট করে: <strong id="formatNotice">JPG, PNG, WEBP, BMP</strong>
+                    Supports: <strong id="formatNotice">JPG, PNG, WEBP, BMP</strong>
                   </p>
                   <div class="dropzone-chips">
-                    <span class="chip">🖱️ ড্র্যাগ অ্যান্ড ড্রপ</span>
-                    <span class="chip">📋 Ctrl + V পেস্ট</span>
-                    <span class="chip">📂 ব্রাউজ ফাইল</span>
+                    <span class="chip">🖱️ Drag &amp; Drop</span>
+                    <span class="chip">📋 Ctrl + V Paste</span>
+                    <span class="chip">📂 Browse File</span>
                   </div>
                 </div>
 
@@ -221,8 +192,8 @@
                       </div>
                     </div>
                     <div class="file-quick-actions">
-                      <button type="button" class="btn-meta-icon" id="btnChangeFile" title="অন্য ফাইল বেছে নিন">🔄 পরিবর্তন</button>
-                      <button type="button" class="btn-meta-icon danger" id="btnRemoveFile" title="মুছে ফেলুন">✕</button>
+                      <button type="button" class="btn-meta-icon" id="btnChangeFile" title="Choose another file">🔄 Change</button>
+                      <button type="button" class="btn-meta-icon danger" id="btnRemoveFile" title="Remove file">✕</button>
                     </div>
                   </div>
                 </div>
@@ -231,24 +202,24 @@
               <!-- Image Enhancement & Pre-processing Toolbar -->
               <div class="enhancement-toolbar hidden" id="enhancementToolbar">
                 <div class="toolbar-title">
-                  <span>🛠️ ছবির কোয়ালিটি নিয়ন্ত্রণ (Preprocessing)</span>
-                  <small>ঘোরানো বা কন্ট্রাস্ট ঠিক করলে নির্ভুল রেজাল্ট পাওয়া যায়</small>
+                  <span>🛠️ Image Quality &amp; Preprocessing</span>
+                  <small>Rotating or adjusting contrast improves OCR accuracy</small>
                 </div>
                 <div class="toolbar-buttons">
-                  <button type="button" class="tool-btn" id="btnRotateLeft" title="৯০° বামে ঘোরান">
-                    ↺ বামে ঘোরান
+                  <button type="button" class="tool-btn" id="btnRotateLeft" title="Rotate 90° Left">
+                    ↺ Rotate Left
                   </button>
-                  <button type="button" class="tool-btn" id="btnRotateRight" title="৯০° ডানে ঘোরান">
-                    ↻ ডানে ঘোরান
+                  <button type="button" class="tool-btn" id="btnRotateRight" title="Rotate 90° Right">
+                    ↻ Rotate Right
                   </button>
-                  <button type="button" class="tool-btn" id="btnFilterGrayscale" title="উজ্জ্বল ও হাই-কন্ট্রাস্ট করুন">
-                    🌓 অটো-কন্ট্রাস্ট
+                  <button type="button" class="tool-btn" id="btnFilterGrayscale" title="Enhance brightness and contrast">
+                    🌓 Auto-Contrast
                   </button>
-                  <button type="button" class="tool-btn" id="btnFilterBinarize" title="কালো-সাদা স্পষ্ট করুন">
-                    ⬛ স্পষ্ট B&W
+                  <button type="button" class="tool-btn" id="btnFilterBinarize" title="Crisp black &amp; white threshold">
+                    ⬛ Crisp B&amp;W
                   </button>
-                  <button type="button" class="tool-btn" id="btnResetFilters" title="আগের অবস্থায় ফেরত যান">
-                    ↺ রিসেট
+                  <button type="button" class="tool-btn" id="btnResetFilters" title="Reset to original image">
+                    ↺ Reset
                   </button>
                 </div>
               </div>
@@ -257,44 +228,44 @@
               <div class="pdf-nav-box hidden" id="pdfNavBox">
                 <div class="pdf-nav-header">
                   <div class="pdf-nav-title">
-                    <span>📑 পিডিএফ পৃষ্ঠা নির্বাচন ও নেভিগেশন</span>
+                    <span>📑 PDF Page Selection &amp; Navigation</span>
                   </div>
-                  <span class="pdf-page-count-badge" id="pdfTotalPagesLabel">পৃষ্ঠা ১ এর ১</span>
+                  <span class="pdf-page-count-badge" id="pdfTotalPagesLabel">Page 1 of 1</span>
                 </div>
                 <div class="pdf-nav-controls">
-                  <button type="button" class="btn-page-nav" id="btnPdfPrevPage" title="পূর্ববর্তী পৃষ্ঠা">◀ পূর্ববর্তী</button>
+                  <button type="button" class="btn-page-nav" id="btnPdfPrevPage" title="Previous Page">◀ Prev</button>
                   <div class="page-number-display">
-                    পৃষ্ঠা <strong id="pdfCurrentPageDisplay">১</strong>
+                    Page <strong id="pdfCurrentPageDisplay">1</strong>
                   </div>
-                  <button type="button" class="btn-page-nav" id="btnPdfNextPage" title="পরবর্তী পৃষ্ঠা">পরবর্তী ▶</button>
+                  <button type="button" class="btn-page-nav" id="btnPdfNextPage" title="Next Page">Next ▶</button>
                 </div>
 
                 <!-- PDF Conversion Range Selection (Visible for EasyOCR, Ollama & Tesseract!) -->
                 <div class="pdf-range-wrapper" id="pdfRangeWrapper">
                   <div class="range-header-row">
                     <label for="pdfRangeSelect" class="range-label">
-                      <span>⚙️ কনভার্সন পেজ ব্যাপ্তি:</span>
+                      <span>⚙️ Conversion Page Range:</span>
                     </label>
-                    <span class="range-hint-badge" id="rangeHintBadge">সমস্ত পেজ কনভার্ট হবে</span>
+                    <span class="range-hint-badge" id="rangeHintBadge">All pages will be converted</span>
                   </div>
                   <select id="pdfRangeSelect" class="form-select range-select">
-                    <option value="all" selected>🌟 সমস্ত পৃষ্ঠা (All Pages — পেজ ১ থেকে শেষ পর্যন্ত)</option>
-                    <option value="current">📄 শুধুমাত্র বর্তমান প্রদর্শিত পৃষ্ঠা (Current Page Only)</option>
-                    <option value="first">1️⃣ প্রথম পৃষ্ঠা মাত্র (Page 1)</option>
-                    <option value="first3">📑 প্রথম ৩ পৃষ্ঠা (Pages 1-3)</option>
-                    <option value="first5">📑 প্রথম ৫ পৃষ্ঠা (Pages 1-5)</option>
-                    <option value="custom">✏️ কাস্টম রেঞ্জ (Custom Pages: যেমন 1-4, 6)...</option>
+                    <option value="all" selected>🌟 All Pages (Page 1 to End)</option>
+                    <option value="current">📄 Current Page Only</option>
+                    <option value="first">1️⃣ First Page Only (Page 1)</option>
+                    <option value="first3">📑 First 3 Pages (Pages 1-3)</option>
+                    <option value="first5">📑 First 5 Pages (Pages 1-5)</option>
+                    <option value="custom">✏️ Custom Range (e.g. 1-4, 6)...</option>
                   </select>
 
                   <div class="custom-range-row hidden" id="customRangeRow">
-                    <input type="text" id="customRangeInput" class="form-input" placeholder="যেমন: 1-3, 5, 8-10" />
-                    <small class="custom-range-hint">কমা বা হাইফেন দিয়ে পেজ নম্বর লিখুন (উদাঃ 1-3, 5)</small>
+                    <input type="text" id="customRangeInput" class="form-input" placeholder="e.g. 1-3, 5, 8-10" />
+                    <small class="custom-range-hint">Enter page numbers with commas or hyphens (e.g. 1-3, 5)</small>
                   </div>
 
                   <div class="pdf-force-ocr-option" style="margin-top: 8px; display: flex; align-items: center; gap: 8px;">
                     <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: var(--text-main); cursor: pointer;">
                       <input type="checkbox" id="chkForceOcrAllPages" checked style="accent-color: var(--primary); width: 15px; height: 15px;">
-                      <span>🔥 প্রতিটি পেজে গভীর OCR স্ক্যানিং করুন (ঝাপসা/স্ক্যান পেপারের জন্য রিকমেন্ডেড)</span>
+                      <span>🔥 Deep OCR scan on every page (Recommended for scanned/blurry PDFs)</span>
                     </label>
                   </div>
                 </div>
@@ -306,19 +277,19 @@
                   <div class="selection-card-title">
                     <span class="selection-badge-icon">🎯</span>
                     <div>
-                      <strong>টেক্সট সিলেকশন ট্র্যাকার</strong>
-                      <span class="subtext" id="selectionStatusSubtext">পেজের কোন কোন টেক্সট সিলেক্ট হয়েছে তা যাচাই করুন</span>
+                      <strong>Text Selection Tracker</strong>
+                      <span class="subtext" id="selectionStatusSubtext">Verify which text blocks were detected on the page</span>
                     </div>
                   </div>
-                  <span class="selection-count-pill" id="selectionCountPill">০টি সিলেক্টেড</span>
+                  <span class="selection-count-pill" id="selectionCountPill">0 Selected</span>
                 </div>
                 <div class="selection-controls-row">
-                  <button type="button" class="btn-selection-toggle active" id="btnToggleHighlights" title="পেজের টেক্সট হাইলাইট অন বা অফ করুন">
+                  <button type="button" class="btn-selection-toggle active" id="btnToggleHighlights" title="Toggle page text highlights">
                     <span class="hl-indicator-dot"></span>
-                    <span id="btnToggleHighlightText">হাইলাইট অন</span>
+                    <span id="btnToggleHighlightText">Highlights On</span>
                   </button>
-                  <button type="button" class="btn-selection-inspect" id="btnOpenPageInspector" title="বড় পর্দায় পেজ জুম করে প্রতিটি টেক্সট সিলেকশন নিখুঁতভাবে যাচাই করুন">
-                    🔍 পেজ ইন্সপেক্টর (জুম ও যাচাই)
+                  <button type="button" class="btn-selection-inspect" id="btnOpenPageInspector" title="Zoom and inspect detected text regions in full screen">
+                    🔍 Page Inspector (Zoom &amp; Verify)
                   </button>
                 </div>
               </div>
@@ -328,98 +299,41 @@
                 <div class="ollama-config-header">
                   <div class="title-with-pill">
                     <span class="brand-llama">🔥</span>
-                    <strong>EasyOCR (Python Deep Learning) কনফিগারেশন</strong>
+                    <strong>EasyOCR (Python Deep Learning) Configuration</strong>
                   </div>
-                  <span class="model-badge-tag" id="easyOcrStatusTag" style="font-size: 11px; font-weight: 700; color: #15803d; background: #f0fdf4; padding: 2px 8px; border-radius: 4px; border: 1px solid #bbf7d0;">🟢 ইঞ্জিন সক্রিয় (v1.7.2)</span>
+                  <span class="model-badge-tag" id="easyOcrStatusTag" style="font-size: 11px; font-weight: 700; color: #15803d; background: #f0fdf4; padding: 2px 8px; border-radius: 4px; border: 1px solid #bbf7d0;">🟢 Engine Ready (v1.7.2)</span>
                 </div>
 
                 <div class="settings-grid">
                   <div class="form-group">
                     <label for="easyOcrLanguageSelect">
-                      <span>🌐 ওসিআর ভাষা (Language)</span>
+                      <span>🌐 OCR Language</span>
                     </label>
                     <select id="easyOcrLanguageSelect" class="form-select">
-                      <option value="bn+en" selected>বাংলা + English (উভয় ভাষা — রিকমেন্ডেড)</option>
-                      <option value="bn">🇧🇩 শুধুমাত্র বাংলা (Bengali only)</option>
-                      <option value="en">🇬🇧 শুধুমাত্র English (English only)</option>
+                      <option value="bn+en" selected>Bengali + English (Both — Recommended)</option>
+                      <option value="bn">🇧🇩 Bengali Only</option>
+                      <option value="en">🇬🇧 English Only</option>
                     </select>
                   </div>
 
                   <div class="form-group">
                     <label for="easyOcrParagraphMode">
-                      <span>📄 প্যারাগ্রাফ ও লাইন লেআউট</span>
+                      <span>📄 Paragraph &amp; Line Layout</span>
                     </label>
                     <select id="easyOcrParagraphMode" class="form-select">
-                      <option value="paragraph" selected>📑 প্যারাগ্রাফ ভিত্তিক (অনুচ্ছেদ ও লাইন মার্চ)</option>
-                      <option value="lines">📜 একক লাইন ভিত্তিক (প্রতিটি আলাদা লাইন)</option>
+                      <option value="paragraph" selected>📑 Paragraph Mode (Merge lines into paragraphs)</option>
+                      <option value="lines">📜 Single Line Mode (Keep each line separate)</option>
                     </select>
                   </div>
                 </div>
 
                 <div class="tess-enhancements-box" style="margin-top: 10px; display: flex; align-items: center; justify-content: space-between; background: rgba(234, 88, 12, 0.05); padding: 8px 12px; border-radius: 8px; border: 1px dashed rgba(234, 88, 12, 0.3);">
                   <span style="font-size: 11.5px; color: var(--text-main); font-weight: 600;">
-                    💡 CRAFT টেক্সট ডিটেকশন ও BiLSTM মডেল দিয়ে ১০০% লোকাল প্রসেসিং হয়।
+                    💡 100% local processing powered by CRAFT text detection &amp; BiLSTM.
                   </span>
                   <span style="font-size: 10.5px; font-weight: 700; color: #ea580c; background: #fff7ed; padding: 2px 8px; border-radius: 4px; border: 1px solid #fed7aa;">
                     Python 3.14 + PyTorch
                   </span>
-                </div>
-              </div>
-
-              <!-- OLLAMA Specific Settings Box -->
-              <div class="ollama-config-card hidden" id="ollamaConfigBox">
-                <div class="ollama-config-header">
-                  <div class="title-with-pill">
-                    <span class="brand-llama">🦙</span>
-                    <strong>Ollama AI কনফিগারেশন</strong>
-                  </div>
-                  <button type="button" class="btn-refresh-models" id="btnRefreshOllamaModels" title="ইনস্টল করা মডেল রিলোড করুন">
-                    <span id="refreshIcon">🔄</span> মডেল রিফ্রেশ
-                  </button>
-                </div>
-
-                <div class="settings-grid">
-                  <div class="form-group">
-                    <label for="ollamaModelSelect">
-                      <span>🤖 ভিশন মডেল (Ollama Model)</span>
-                    </label>
-                    <select id="ollamaModelSelect" class="form-select">
-                      <option value="" disabled selected>মডেল লোড হচ্ছে...</option>
-                    </select>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="ollamaPromptPreset">
-                      <span>📝 ওসিআর স্টাইল ও উদ্দেশ্য</span>
-                    </label>
-                    <select id="ollamaPromptPreset" class="form-select">
-                      <option value="verbatim" selected>১. হুবহু টেক্সট (Verbatim Plain Text)</option>
-                      <option value="layout">২. অনুচ্ছেদ ও ফরম্যাট বজায় রেখে (Keep Layout)</option>
-                      <option value="table">৩. টেবিল ও ডেটা এক্সট্রাক্ট (Markdown Table)</option>
-                      <option value="handwritten">৪. হাতের লেখা / রসিদ / স্লিপ (Handwriting & Receipts)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <!-- Banner if no vision model installed -->
-                <div class="no-vision-notice hidden" id="noVisionNotice">
-                  <div class="notice-icon">⚠️</div>
-                  <div class="notice-text">
-                    <strong>কোনো লোকাল Vision মডেল পাওয়া যায়নি!</strong>
-                    <p>Ollama দিয়ে ফ্রি ও অফলাইন OCR করতে নিচের যেকোনো একটি লোকাল Vision মডেল ইনস্টল করুন (অথবা কোনো ডাউনলোড ছাড়াই উপরে <strong>Tesseract.js</strong> ইঞ্জিন ব্যবহার করুন):</p>
-                    <div class="install-code-box">
-                      <code>ollava run llava</code>
-                      <button type="button" class="btn-copy-code" data-code="ollava run llava">কপি</button>
-                    </div>
-                    <div class="install-code-box">
-                      <code>ollava run llava-phi3</code>
-                      <button type="button" class="btn-copy-code" data-code="ollava run llava-phi3">কপি (হালকা 2.9GB)</button>
-                    </div>
-                    <div class="install-code-box">
-                      <code>ollava run moondream</code>
-                      <button type="button" class="btn-copy-code" data-code="ollava run moondream">কপি (দ্রুত 1.7GB)</button>
-                    </div>
-                  </div>
                 </div>
               </div>
 
@@ -428,35 +342,35 @@
                 <div class="settings-grid">
                   <div class="form-group">
                     <label for="languageSelect">
-                      <span>🌐 ওসিআর ভাষা (Language)</span>
+                      <span>🌐 OCR Language</span>
                     </label>
                     <select id="languageSelect" class="form-select">
-                      <option value="ben" selected>🇧🇩 শুধুমাত্র বাংলা (Bengali only — রিকমেন্ডেড)</option>
-                      <option value="ben+eng">🌐 বাংলা + English (মিশ্রিত উভয় ভাষা)</option>
-                      <option value="eng">🇬🇧 শুধুমাত্র English (English only)</option>
+                      <option value="ben" selected>🇧🇩 Bengali Only (Recommended for pure Bengali)</option>
+                      <option value="ben+eng">🌐 Bengali + English (Mixed)</option>
+                      <option value="eng">🇬🇧 English Only</option>
                     </select>
                   </div>
 
                   <div class="form-group">
                     <label for="tessAccuracyMode">
-                      <span>🎯 এক্যুরেসি ইঞ্জিন (Accuracy Quality)</span>
+                      <span>🎯 Accuracy Engine</span>
                     </label>
                     <select id="tessAccuracyMode" class="form-select">
-                      <option value="best" selected>💎 সর্বোচ্চ নির্ভুল (tessdata_best — হাই এক্যুরেসি)</option>
-                      <option value="fast">⚡ দ্রুত প্রসেসিং (tessdata_fast — স্ট্যান্ডার্ড)</option>
+                      <option value="best" selected>💎 Highest Accuracy (tessdata_best)</option>
+                      <option value="fast">⚡ Fast Processing (tessdata_fast)</option>
                     </select>
                   </div>
 
                   <div class="form-group">
                     <label for="tessPsmMode">
-                      <span>📑 পেজ লেআউট মোড (PSM)</span>
+                      <span>📑 Page Layout Mode (PSM)</span>
                     </label>
                     <select id="tessPsmMode" class="form-select">
-                      <option value="3" selected>📄 সাধারণ পৃষ্ঠা / অটো লেআউট (PSM 3)</option>
-                      <option value="6">📑 একক অনুচ্ছেদ / ব্লক (PSM 6 — সেরা এক্যুরেসি)</option>
-                      <option value="4">📜 একক কলাম / বইয়ের পাতা (PSM 4)</option>
-                      <option value="11">🧾 রসিদ / স্লিপ / বিচ্ছিন্ন টেক্সট (PSM 11)</option>
-                      <option value="1">🧭 স্বয়ংক্রিয় ওএসডি (PSM 1)</option>
+                      <option value="3" selected>📄 Standard Page / Auto Layout (PSM 3)</option>
+                      <option value="6">📑 Single Block / Paragraph (PSM 6 — Best Accuracy)</option>
+                      <option value="4">📜 Single Column / Book Page (PSM 4)</option>
+                      <option value="11">🧾 Receipt / Sparse Text (PSM 11)</option>
+                      <option value="1">🧭 Auto Orientation &amp; Script (PSM 1)</option>
                     </select>
                   </div>
                 </div>
@@ -466,15 +380,15 @@
                   <div style="display: flex; flex-wrap: wrap; gap: 16px;">
                     <label style="display: flex; align-items: center; gap: 7px; font-size: 11.5px; font-weight: 600; cursor: pointer; color: var(--text-main);">
                       <input type="checkbox" id="chkAutoPreprocess" checked style="accent-color: var(--primary); width: 15px; height: 15px;">
-                      <span>🛠️ স্মার্ট ইমেজ এনহ্যান্সার (অটো শার্পেন, DPI 300 স্কেল ও কন্ট্রাস্ট)</span>
+                      <span>🛠️ Smart Image Enhancer (Auto sharpen, 300 DPI scale &amp; contrast)</span>
                     </label>
                     <label style="display: flex; align-items: center; gap: 7px; font-size: 11.5px; font-weight: 600; cursor: pointer; color: var(--text-main);">
                       <input type="checkbox" id="chkAutoBengaliFix" checked style="accent-color: var(--primary); width: 15px; height: 15px;">
-                      <span>✨ অটো বাংলা দাঁড়ি (| ➔ ।) ও যুক্তাক্ষর কারেকশন</span>
+                      <span>✨ Auto Bengali Danda (| ➔ ।) &amp; Conjunct Fix</span>
                     </label>
                   </div>
                   <div style="font-size: 11px; color: var(--text-muted); line-height: 1.4;">
-                    💡 <strong>টিপস:</strong> খাঁটি বাংলা লেখার ক্ষেত্রে <strong>"শুধুমাত্র বাংলা"</strong> সিলেক্ট করলে ইংরেজি অক্ষরের ভুলভ্রান্তি ও জগাখিচুড়ি টেক্সট বন্ধ হয়ে এক্যুরেসি বহুগুণ বেড়ে যায়।
+                    💡 <strong>Tip:</strong> For pure Bengali documents, selecting <strong>"Bengali Only"</strong> prevents English character mix-ups and significantly boosts accuracy.
                   </div>
                 </div>
               </div>
@@ -483,7 +397,7 @@
               <div class="action-section">
                 <button type="button" class="btn-primary-convert" id="convertBtn" disabled>
                   <span class="btn-icon">⚡</span>
-                  <span class="btn-text">টেক্সট রূপান্তর করুন (Extract Text)</span>
+                  <span class="btn-text">Extract Text</span>
                   <span class="btn-arrow">➔</span>
                 </button>
 
@@ -492,7 +406,7 @@
                   <div class="progress-header">
                     <div class="progress-status-text">
                       <span class="spinner-dot"></span>
-                      <strong id="progressStage">প্রস্তুতি চলছে...</strong>
+                      <strong id="progressStage">Preparing...</strong>
                     </div>
                     <span class="progress-percentage" id="progressPercentage">0%</span>
                   </div>
@@ -500,8 +414,8 @@
                     <div class="progress-bar-fill" id="progressBarFill"></div>
                   </div>
                   <div class="progress-footer">
-                    <span id="progressDetail">অনুগ্রহ করে কয়েক সেকেন্ড অপেক্ষা করুন...</span>
-                    <button type="button" class="btn-cancel-task" id="btnCancelTask">থামুন (Stop)</button>
+                    <span id="progressDetail">Please wait a few seconds...</span>
+                    <button type="button" class="btn-cancel-task" id="btnCancelTask">Stop</button>
                   </div>
                 </div>
               </div>
@@ -512,17 +426,17 @@
             <div class="card-panel output-panel">
               <div class="panel-header">
                 <div class="panel-title-wrap">
-                  <span class="step-circle green">২</span>
+                  <span class="step-circle green">2</span>
                   <div>
-                    <h3>রূপান্তরিত ফলাফল ও এডিটর</h3>
-                    <span class="subtext">টেক্সট এডিট, ফরম্যাট, সার্চ ও ডাউনলোড করুন</span>
+                    <h3>Extracted Result &amp; Editor</h3>
+                    <span class="subtext">Edit, format, search, and export your text</span>
                   </div>
                 </div>
-                <!-- Font Zoom Controls for Bengali readability -->
-                <div class="font-size-controls" title="ফন্ট সাইজ পরিবর্তন করুন">
-                  <button type="button" class="btn-font-zoom" id="btnFontDec" title="ফন্ট ছোট করুন">A-</button>
+                <!-- Font Zoom Controls -->
+                <div class="font-size-controls" title="Change font size">
+                  <button type="button" class="btn-font-zoom" id="btnFontDec" title="Decrease font size">A-</button>
                   <span class="font-size-indicator" id="fontSizeLabel">16px</span>
-                  <button type="button" class="btn-font-zoom" id="btnFontInc" title="ফন্ট বড় করুন">A+</button>
+                  <button type="button" class="btn-font-zoom" id="btnFontInc" title="Increase font size">A+</button>
                 </div>
               </div>
 
@@ -530,39 +444,39 @@
               <div class="result-stats-bar">
                 <div class="status-indicator-box">
                   <span class="status-badge-dot ready" id="statusDot"></span>
-                  <span id="statusMessage">ফাইল দেওয়ার অপেক্ষায়...</span>
+                  <span id="statusMessage">Waiting for file...</span>
                 </div>
                 <div class="text-counts">
-                  <span id="countWords">০ শব্দ</span>
+                  <span id="countWords">0 words</span>
                   <span class="count-sep">•</span>
-                  <span id="countChars">০ অক্ষর</span>
+                  <span id="countChars">0 chars</span>
                   <span class="count-sep">•</span>
-                  <span id="countLines">০ লাইন</span>
+                  <span id="countLines">0 lines</span>
                 </div>
               </div>
 
               <!-- Quick Text Cleanup Tools -->
               <div class="cleanup-toolbar">
-                <button type="button" class="btn-tool-chip" id="btnCleanBlankLines" title="অপ্রয়োজনীয় অতিরিক্ত ফাঁকা লাইন মুছে ফেলুন">
-                  ✂️ ফাঁকা লাইন মুছুন
+                <button type="button" class="btn-tool-chip" id="btnCleanBlankLines" title="Remove unnecessary blank lines">
+                  ✂️ Remove Blank Lines
                 </button>
-                <button type="button" class="btn-tool-chip" id="btnMergeLines" title="ভেঙে যাওয়া লাইনগুলো একটি অনুচ্ছেদে সাজিয়ে নিন">
-                  🔗 লাইন জোড়া লাগান
+                <button type="button" class="btn-tool-chip" id="btnMergeLines" title="Merge broken lines into paragraphs">
+                  🔗 Merge Lines
                 </button>
-                <button type="button" class="btn-tool-chip" id="btnToggleFindReplace" title="খুঁজুন ও প্রতিস্থাপন করুন">
-                  🔍 Find & Replace
+                <button type="button" class="btn-tool-chip" id="btnToggleFindReplace" title="Find and replace text">
+                  🔍 Find &amp; Replace
                 </button>
-                <button type="button" class="btn-tool-chip danger" id="btnClearText" title="টেক্সট মুছে ফেলুন">
-                  🗑️ ক্লিয়ার
+                <button type="button" class="btn-tool-chip danger" id="btnClearText" title="Clear text">
+                  🗑️ Clear
                 </button>
               </div>
 
               <!-- Find and Replace Bar (Hidden by default) -->
               <div class="find-replace-panel hidden" id="findReplacePanel">
                 <div class="find-row">
-                  <input type="text" id="findInput" class="find-field" placeholder="কোন শব্দ খুঁজবেন..." />
-                  <input type="text" id="replaceInput" class="find-field" placeholder="কী দিয়ে পরিবর্তন করবেন..." />
-                  <button type="button" class="btn-replace-action" id="btnDoReplace">প্রতিস্থাপন (Replace All)</button>
+                  <input type="text" id="findInput" class="find-field" placeholder="Find text..." />
+                  <input type="text" id="replaceInput" class="find-field" placeholder="Replace with..." />
+                  <button type="button" class="btn-replace-action" id="btnDoReplace">Replace All</button>
                   <button type="button" class="btn-close-find" id="btnCloseFind">✕</button>
                 </div>
               </div>
@@ -573,7 +487,7 @@
                   id="outputText" 
                   class="output-editor" 
                   spellcheck="false" 
-                  placeholder="আপনার কনভার্ট হওয়া লেখা এখানে দেখা যাবে। Ollama AI দিয়ে সরাসরি লাইভ স্ট্রিমিং হবে..."></textarea>
+                  placeholder="Your extracted text will appear here..."></textarea>
                 
                 <!-- Empty Placeholder Screen -->
                 <div class="empty-editor-overlay" id="emptyEditorOverlay">
@@ -586,24 +500,24 @@
                       <line x1="10" y1="9" x2="8" y2="9"></line>
                     </svg>
                   </div>
-                  <h4>এখনও কোনো টেক্সট নেই</h4>
-                  <p>বামের প্যানেলে ছবি বা পিডিএফ নির্বাচন করে <strong>"টেক্সট রূপান্তর করুন"</strong> বাটনে ক্লিক করুন।</p>
+                  <h4>No Text Yet</h4>
+                  <p>Select an image or PDF on the left panel and click <strong>"Extract Text"</strong>.</p>
                 </div>
               </div>
 
               <!-- Export and Action Buttons -->
               <div class="export-actions">
                 <button type="button" class="btn-export-action primary" id="btnCopyText">
-                  <span class="icon">📋</span> কপি করুন (Copy)
+                  <span class="icon">📋</span> Copy Text
                 </button>
                 <button type="button" class="btn-export-action" id="btnDownloadTxt">
-                  <span class="icon">📄</span> TXT ফাইল
+                  <span class="icon">📄</span> TXT File
                 </button>
                 <button type="button" class="btn-export-action doc-btn" id="btnDownloadDoc">
                   <span class="icon">📑</span> Word (.doc)
                 </button>
                 <button type="button" class="btn-export-action" id="btnPrintText">
-                  <span class="icon">🖨️</span> প্রিন্ট
+                  <span class="icon">🖨️</span> Print
                 </button>
               </div>
 
@@ -617,12 +531,12 @@
           <div class="history-container">
             <div class="history-header-card">
               <div>
-                <h2>কনভার্সন হিস্ট্রি (History)</h2>
-                <p>এই ডিভাইসে সম্প্রতি কনভার্ট করা সমস্ত ডকুমেন্টের তালিকা।</p>
+                <h2>Conversion History</h2>
+                <p>List of all documents recently converted on this device.</p>
               </div>
               <div class="history-top-actions">
-                <input type="text" id="historySearchInput" class="history-search-input" placeholder="🔍 হিস্ট্রি খুঁজুন..." />
-                <button type="button" class="btn-danger-outline" id="btnClearAllHistory">সব হিস্ট্রি মুছুন</button>
+                <input type="text" id="historySearchInput" class="history-search-input" placeholder="🔍 Search history..." />
+                <button type="button" class="btn-danger-outline" id="btnClearAllHistory">Clear All History</button>
               </div>
             </div>
 
@@ -632,115 +546,58 @@
             <!-- Empty History State -->
             <div class="empty-history-state hidden" id="emptyHistoryState">
               <div class="empty-history-icon">🕒</div>
-              <h3>কোনো পূর্ববর্তী কনভার্সন নেই</h3>
-              <p>আপনি কনভার্টার ব্যবহার করে যে ফাইলগুলো টেক্সট করবেন সেগুলো স্বয়ংক্রিয়ভাবে এখানে সংরক্ষিত থাকবে।</p>
+              <h3>No Conversion History Yet</h3>
+              <p>Files you convert using the OCR Converter will be saved here automatically.</p>
               <button type="button" class="btn-primary-convert compact" id="btnGoBackToConverter">
-                কনভার্ট শুরু করুন ➔
+                Start Converting ➔
               </button>
             </div>
           </div>
         </section>
 
-        <!-- VIEW 3: OLLAMA SETTINGS -->
-        <section class="tab-view" id="viewOllamaSettings">
-          <div class="settings-view-container">
-            <div class="settings-card-box">
-              <div class="settings-box-header">
-                <div class="s-icon">🦙</div>
-                <div>
-                  <h2>Ollama AI সংযোগ সেটিংস (Ollama Connection)</h2>
-                  <p>আপনার লোকাল মেশিনে বা নেটওয়ার্কে চলমান Ollama সার্ভার ইউআরএল ও মডেল ম্যানেজমেন্ট।</p>
-                </div>
-              </div>
-
-              <div class="settings-form-row">
-                <label for="ollamaHostInput">Ollama সার্ভার URL (Server URL):</label>
-                <div class="input-with-button">
-                  <input type="text" id="ollamaHostInput" class="setting-text-input" value="http://localhost:11434" placeholder="http://localhost:11434" />
-                  <button type="button" class="btn-primary-convert compact" id="btnTestOllamaConn">সংযোগ পরীক্ষা</button>
-                </div>
-                <small class="helper-text">যদি ব্রাউজার থেকে সরাসরি CORS সমস্যা হয়, আমাদের তৈরি `Start-AcmoOCR.bat` অথবা `node server.js` দিয়ে লোকাল প্রক্সি ব্যবহার করুন।</small>
-              </div>
-
-              <div class="ollama-guide-card">
-                <h3>💡 কোন ভিশন মডেলটি OCR এর জন্য সেরা?</h3>
-                <div class="model-rec-grid">
-                  <div class="model-rec-item">
-                    <span class="m-badge">জনপ্রিয় ও নির্ভুল</span>
-                    <strong>llava (7B)</strong>
-                    <p>বাংলা ও ইংরেজি উভয় ভাষার টেক্সট, রসিদ ও সাধারণ পেপারের জন্য অত্যন্ত নির্ভরযোগ্য।</p>
-                    <code>ollava run llava</code>
-                  </div>
-
-                  <div class="model-rec-item">
-                    <span class="m-badge light">হালকা ও দ্রুত</span>
-                    <strong>llava-phi3 (3.8B)</strong>
-                    <p>কম র‍্যামের কম্পিউটারেও সুপার ফাস্ট কাজ করে। পরিষ্কার স্ক্যানের জন্য দারুণ।</p>
-                    <code>ollava run llava-phi3</code>
-                  </div>
-
-                  <div class="model-rec-item">
-                    <span class="m-badge pro">অ্যাডভান্সড ভিশন</span>
-                    <strong>llama3.2-vision (11B)</strong>
-                    <p>মেটা-র লেটেস্ট ভিশন মডেল। জটিল লেআউট, টেবিল ও বহুপাক্ষিক লেখার জন্য সেরা।</p>
-                    <code>ollava run llama3.2-vision</code>
-                  </div>
-
-                  <div class="model-rec-item">
-                    <span class="m-badge ocr">OCR স্পেশালিস্ট</span>
-                    <strong>minicpm-v (8B)</strong>
-                    <p>উচ্চ রেজোলিউশন ডকুমেন্ট ও মাল্টিলিঙ্গুয়াল টেক্সট রিকগনিশনে অসাধারণ পারফর্ম করে।</p>
-                    <code>ollava run minicpm-v</code>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- VIEW 4: HELP & TIPS -->
+        <!-- VIEW 3: HELP & TIPS -->
         <section class="tab-view" id="viewHelp">
           <div class="help-container">
             <div class="help-header">
-              <h2>💡 নির্ভুল ওসিআরের কার্যকরী টিপস ও সহায়িকা</h2>
-              <p>Ollama AI ও ক্লাসিক্যাল ওসিআর দিয়ে ১০০% নির্ভুলভাবে টেক্সট কনভার্ট করার কিছু জরুরি কৌশল</p>
+              <h2>💡 Tips &amp; Guide for Accurate OCR</h2>
+              <p>Essential techniques for 100% accurate text extraction with EasyOCR and Tesseract</p>
             </div>
 
             <div class="help-grid">
               <div class="help-card">
-                <div class="help-icon">🦙</div>
-                <h3>১. কেন Ollama Vision বেছে নেবেন?</h3>
-                <p>ট্রেডিশনাল ওসিআরের চেয়ে Ollama AI ভিশন মডেলের কনটেক্সট বোঝার ক্ষমতা অসাধারণ। ফলে এটি ভেঙে যাওয়া বাংলা যুক্তাক্ষর, কাটাকুটি বা অস্পষ্ট হরফও বাক্যের অর্থ বুঝে নির্ভুলভাবে শনাক্ত করে।</p>
+                <div class="help-icon">🔥</div>
+                <h3>1. Why Choose EasyOCR?</h3>
+                <p>EasyOCR uses CRAFT text detection and deep-learning BiLSTM models—accurately recognizing Bengali conjuncts, receipts, and scanned documents offline.</p>
               </div>
 
               <div class="help-card">
-                <div class="help-icon">📊</div>
-                <h3>২. টেবিল ও ডেটা এক্সট্রাক্ট</h3>
-                <p>কোনো ডকুমেন্টে যদি ছক বা টেবিল থাকে, তবে "টেবিল ও ডেটা এক্সট্রাক্ট (Markdown Table)" অপশন নির্বাচন করুন। এটি টেবিলের ফরম্যাট ধরে সরাসরি মার্কডাউন আকারে আউটপুট দেবে।</p>
+                <div class="help-icon">⚡</div>
+                <h3>2. Fast Backup with Tesseract</h3>
+                <p>Need quick extraction in the browser? Switch to Tesseract.js with high-accuracy tessdata_best and automatic Bengali conjunct correction.</p>
               </div>
 
               <div class="help-card">
                 <div class="help-icon">📸</div>
-                <h3>৩. সোজা ছবি ও আলো</h3>
-                <p>ছবি কাঁপাকাপা বা ঝাপসা না হলে AI সেকেন্ডের মধ্যে সব পড়ে ফেলে। বাঁকা ছবি থাকলে আমাদের <strong>"ঘোরান"</strong> টুল দিয়ে সোজা করে নিন।</p>
+                <h3>3. Straight &amp; Clear Images</h3>
+                <p>Sharp, well-lit images give the best results. Use the built-in <strong>"Rotate"</strong> buttons if your scanned page is tilted.</p>
               </div>
 
               <div class="help-card">
                 <div class="help-icon">🌓</div>
-                <h3>৪. "অটো-কন্ট্রাস্ট" বা "B&W" ব্যবহার করুন</h3>
-                <p>পুরোনো বা হলুদ পাতার ক্ষেত্রে আমাদের <strong>"অটো-কন্ট্রাস্ট"</strong> বা <strong>"স্পষ্ট B&W"</strong> বাটনে ক্লিক করলে ব্যাকগ্রাউন্ড সাদা হয়ে লেখা স্পষ্ট কালো হয়ে যায়।</p>
+                <h3>4. Use "Auto-Contrast" or "B&amp;W"</h3>
+                <p>For old or yellowed pages, click <strong>"Auto-Contrast"</strong> or <strong>"Crisp B&amp;W"</strong> to whiten the background and sharpen text.</p>
               </div>
 
               <div class="help-card">
                 <div class="help-icon">⌨️</div>
-                <h3>৫. কীবোর্ড শর্টকাট সুবিধা</h3>
-                <p>যে কোনো স্থান থেকে ছবি কপি করে সরাসরি স্ক্রিনে <strong>Ctrl + V</strong> চাপলেই স্বয়ংক্রিয়ভাবে ওসিআরের জন্য প্রস্তুত হয়ে যাবে!</p>
+                <h3>5. Keyboard Shortcut</h3>
+                <p>Copy any image or screenshot and press <strong>Ctrl + V</strong> anywhere on the screen to load it immediately for OCR!</p>
               </div>
 
               <div class="help-card">
                 <div class="help-icon">📑</div>
-                <h3>৬. সরাসরি ওয়ার্ডে সেভ করুন</h3>
-                <p>কনভার্ট হওয়ার পর <strong>"Word (.doc)"</strong> বাটনে ক্লিক করলেই মাইক্রোসফট ওয়ার্ড ফরম্যাটে ডাউনলোড হয়ে যাবে, যা সাইবার ক্যাফে বা প্রিন্টিংয়ের জন্য আদর্শ।</p>
+                <h3>6. Save Directly to Word</h3>
+                <p>After extraction, click <strong>"Word (.doc)"</strong> to download an editable Microsoft Word document ready for printing.</p>
               </div>
             </div>
           </div>
@@ -751,10 +608,10 @@
       <!-- Footer Bar -->
       <footer class="app-footer">
         <div class="footer-left">
-          <span>© 2026 <strong>AcmoOCR</strong> • Ollama AI Vision ও বাংলা-ইংরেজি OCR ইঞ্জিন</span>
+          <span>© 2026 <strong>AcmoOCR</strong> • Deep-Learning Bengali &amp; English OCR Engine</span>
         </div>
         <div class="footer-right">
-          <span>Local AI Powered • সাইবার ক্যাফে ও অফিশিয়াল কাজের জন্য প্রস্তুতকৃত</span>
+          <span>Local AI Powered • Built for Desktop &amp; Office Productivity</span>
         </div>
       </footer>
     </div>
@@ -766,7 +623,7 @@
       <div class="modal-header">
         <div class="modal-title">
           <span>📷</span>
-          <h4>ক্যামেরা দিয়ে ডকুমেন্টের ছবি তুলুন</h4>
+          <h4>Capture Document with Camera</h4>
         </div>
         <button type="button" class="btn-modal-close" id="btnCloseCamera">✕</button>
       </div>
@@ -778,14 +635,14 @@
             <div class="camera-corner tr"></div>
             <div class="camera-corner bl"></div>
             <div class="camera-corner br"></div>
-            <span class="guide-text">কাগজটি এই বক্সের ভেতরে রাখুন</span>
+            <span class="guide-text">Place the document inside this frame</span>
           </div>
         </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn-secondary" id="btnCancelCamera">বাতিল</button>
+        <button type="button" class="btn-secondary" id="btnCancelCamera">Cancel</button>
         <button type="button" class="btn-capture-photo" id="btnCapturePhoto">
-          <span class="capture-circle"></span> ছবি তুলুন (Capture)
+          <span class="capture-circle"></span> Capture Photo
         </button>
       </div>
     </div>
@@ -798,23 +655,23 @@
         <div class="modal-title">
           <span class="inspector-badge-icon">📑</span>
           <div>
-            <h4 id="inspectorModalTitle">পিডিএফ পেজ টেক্সট সিলেকশন ইন্সপেক্টর</h4>
-            <span class="inspector-subtitle" id="inspectorSubtitle">প্রতিটি টেক্সট সঠিক স্থান অনুযায়ী সিলেক্ট হয়েছে কিনা নিখুঁতভাবে যাচাই করুন</span>
+            <h4 id="inspectorModalTitle">PDF Page Text Selection Inspector</h4>
+            <span class="inspector-subtitle" id="inspectorSubtitle">Verify that every text block is accurately detected at its position</span>
           </div>
         </div>
         <div class="inspector-header-actions">
           <!-- Zoom Controls -->
           <div class="inspector-zoom-group">
-            <button type="button" class="btn-zoom-ctl" id="btnInspectorZoomOut" title="জুম আউট">－</button>
-            <span class="zoom-level-label" id="inspectorZoomLevel">১০০%</span>
-            <button type="button" class="btn-zoom-ctl" id="btnInspectorZoomIn" title="জুম ইন">＋</button>
-            <button type="button" class="btn-zoom-ctl" id="btnInspectorZoomFit" title="উইন্ডোর সাথে ফিট করুন">Fit</button>
+            <button type="button" class="btn-zoom-ctl" id="btnInspectorZoomOut" title="Zoom Out">－</button>
+            <span class="zoom-level-label" id="inspectorZoomLevel">100%</span>
+            <button type="button" class="btn-zoom-ctl" id="btnInspectorZoomIn" title="Zoom In">＋</button>
+            <button type="button" class="btn-zoom-ctl" id="btnInspectorZoomFit" title="Fit to window">Fit</button>
           </div>
           <!-- Toggle Highlights in modal -->
-          <button type="button" class="btn-selection-toggle active" id="btnModalToggleHighlights" title="হাইলাইট অন/অফ">
-            <span class="hl-indicator-dot"></span> <span id="modalToggleHlText">হাইলাইট</span>
+          <button type="button" class="btn-selection-toggle active" id="btnModalToggleHighlights" title="Toggle Highlights">
+            <span class="hl-indicator-dot"></span> <span id="modalToggleHlText">Highlights</span>
           </button>
-          <button type="button" class="btn-modal-close" id="btnCloseInspector" title="বন্ধ করুন">✕</button>
+          <button type="button" class="btn-modal-close" id="btnCloseInspector" title="Close">✕</button>
         </div>
       </div>
 
@@ -831,20 +688,20 @@
         <div class="inspector-sidebar">
           <div class="inspector-sidebar-header">
             <div class="drawer-title-row">
-              <span class="drawer-title-text">📋 সিলেক্ট হওয়া টেক্সট সূচি</span>
-              <span class="badge-count" id="drawerItemCount">০টি</span>
+              <span class="drawer-title-text">📋 Detected Text Index</span>
+              <span class="badge-count" id="drawerItemCount">0 items</span>
             </div>
             <div class="coverage-bar-container">
               <div class="coverage-label">
-                <span>সিলেকশন কভারেজ</span>
-                <strong id="coveragePercentLabel">১০০% দৃশ্যমান</strong>
+                <span>Selection Coverage</span>
+                <strong id="coveragePercentLabel">100% Visible</strong>
               </div>
               <div class="coverage-bar-track">
                 <div class="coverage-bar-fill" id="coverageBarFill" style="width: 100%"></div>
               </div>
             </div>
             <div class="inspector-search-box">
-              <input type="text" id="inspectorSearchInput" placeholder="🔍 টেক্সট দিয়ে ফিল্টার করুন (যেমন: নাম, নম্বর)..." />
+              <input type="text" id="inspectorSearchInput" placeholder="🔍 Filter by text (e.g. name, number)..." />
             </div>
           </div>
 
@@ -854,7 +711,7 @@
 
           <div class="inspector-sidebar-footer">
             <button type="button" class="btn-sidebar-copyall" id="btnInspectorCopyAll">
-              📋 সমস্ত সিলেক্টেড টেক্সট কপি করুন
+              📋 Copy All Selected Text
             </button>
           </div>
         </div>
@@ -869,6 +726,6 @@
   <div class="app-toast" id="appToast" role="alert" aria-live="assertive"></div>
 
   <!-- Application Logic -->
-  <script src="app.js"></script>
+  <script src="app.js?v=2.6"></script>
 </body>
 </html>

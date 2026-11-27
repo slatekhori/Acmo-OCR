@@ -15,14 +15,14 @@ if not exist "%CSC%" (
 )
 
 echo [1/3] Compiling AcmoOCR.exe (Standalone Windows Desktop Launcher)...
-"%CSC%" /target:winexe /optimize+ /platform:anycpu /win32icon:app.ico /out:AcmoOCR.exe build_installer\Launcher.cs
+"%CSC%" /target:winexe /optimize+ /platform:anycpu /win32icon:app.ico /out:AcmoOCR.exe build_installer\Launcher.cs build_installer\AssemblyInfo.cs
 if %ERRORLEVEL% NEQ 0 (
     echo [ERROR] AcmoOCR.exe build failed!
     exit /b 1
 )
 
 echo [2/3] Compiling Uninstall.exe into build_installer folder...
-"%CSC%" /target:winexe /optimize+ /platform:anycpu /win32icon:app.ico /out:build_installer\Uninstall.exe build_installer\Uninstall.cs
+"%CSC%" /target:winexe /optimize+ /platform:anycpu /win32icon:app.ico /out:build_installer\Uninstall.exe build_installer\Uninstall.cs build_installer\AssemblyInfo.cs
 if %ERRORLEVEL% NEQ 0 (
     echo [ERROR] Uninstall.exe build failed!
     exit /b 1
@@ -38,10 +38,13 @@ echo [3/3] Compiling AcmoOCR-Setup.exe (Self-Extracting Setup Wizard)...
     /resource:app.js,app.js ^
     /resource:easyocr_worker.py,easyocr_worker.py ^
     /resource:app.ico,app.ico ^
+    /resource:Icon.png,Icon.png ^
     /resource:Start-AcmoOCR.bat,Start-AcmoOCR.bat ^
     /resource:build_installer\Uninstall.exe,Uninstall.exe ^
     /resource:README.md,README.md ^
-    build_installer\Installer.cs
+    /resource:LICENSE,LICENSE ^
+    build_installer\Installer.cs ^
+    build_installer\AssemblyInfo.cs
 
 if %ERRORLEVEL% NEQ 0 (
     echo [ERROR] AcmoOCR-Setup.exe build failed!

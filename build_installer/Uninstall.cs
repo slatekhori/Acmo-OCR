@@ -15,8 +15,8 @@ namespace AcmoOCR
             Application.SetCompatibleTextRenderingDefault(false);
 
             var confirm = MessageBox.Show(
-                "আপনি কি নিশ্চিতভাবে AcmoOCR আপনার কম্পিউটার থেকে সম্পূর্ণ মুছে ফেলতে চান?",
-                "AcmoOCR আনইনস্টল",
+                "Are you sure you want to completely remove AcmoOCR from your computer?",
+                "Uninstall AcmoOCR",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question);
 
@@ -88,16 +88,16 @@ namespace AcmoOCR
                 catch { }
 
                 MessageBox.Show(
-                    "AcmoOCR সফলভাবে আনইনস্টল করা হয়েছে।",
-                    "আনইনস্টল সম্পন্ন",
+                    "AcmoOCR has been uninstalled successfully.",
+                    "Uninstall Complete",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
             }
             else
             {
                 MessageBox.Show(
-                    "এটি ডেভেলপমেন্ট/সোর্স কোড ফোল্ডার। ফাইল সুরক্ষিত রাখতে এই ফোল্ডারটি মোছা হয়নি।\nশুধুমাত্র ইনস্টল করা শর্টকাট ও রেজিস্ট্রি ক্লিন করা হয়েছে।",
-                    "আনইনস্টল সম্পন্ন (ফাইল সুরক্ষিত)",
+                    "This is the development/source code folder. Files were preserved for safety.\nOnly shortcuts and registry entries were removed.",
+                    "Uninstall Complete (Files Preserved)",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
             }

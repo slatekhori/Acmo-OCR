@@ -11,11 +11,12 @@ namespace AcmoOCR
     static class Program
     {
         private static Process serverProcess = null;
-        private static Process appWindowProcess = null;
         private static NotifyIcon trayIcon = null;
         private static ContextMenuStrip trayMenu = null;
         private static string appDir = "";
         private static readonly int Port = 5000;
+
+        private static Mutex singleInstanceMutex = null;
 
         [STAThread]
         static void Main()
@@ -25,6 +26,15 @@ namespace AcmoOCR
 
             appDir = AppDomain.CurrentDomain.BaseDirectory;
 
+            bool createdNew;
+            singleInstanceMutex = new Mutex(true, "AcmoOCR_SingleInstance_Mutex", out createdNew);
+            if (!createdNew)
+            {
+                // Another instance is already running; just bring up the window
+                LaunchAppWindow();
+                return;
+            }
+
             // 1. Check if server already running
             if (!IsServerRunning(Port))
             {
@@ -32,8 +42,8 @@ namespace AcmoOCR
                 if (string.IsNullOrEmpty(nodePath))
                 {
                     var res = MessageBox.Show(
-                        "AcmoOCR চালানোর জন্য Node.js প্রয়োজন, কিন্তু তা কম্পিউটারে পাওয়া যায়নি।\n\nআপনি কি এখনই Node.js ডাউনলোড পেজ খুলতে চান?",
-                        "Node.js প্রয়োজন - AcmoOCR",
+                        "Node.js is required to run AcmoOCR, but it was not found on your computer.\n\nWould you like to open the Node.js download page now?",
+                        "Node.js Required - AcmoOCR",
                         MessageBoxButtons.YesNo,
                         MessageBoxIcon.Warning);
 
@@ -47,9 +57,17 @@ namespace AcmoOCR
                 string serverScript = Path.Combine(appDir, "server.js");
                 if (!File.Exists(serverScript))
                 {
+                    string fallback1 = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AcmoOCR", "server.js");
+                    string fallback2 = @"D:\Paul Store\CyberCaffe Software\AcmoOCR\server.js";
+                    if (File.Exists(fallback1)) serverScript = fallback1;
+                    else if (File.Exists(fallback2)) serverScript = fallback2;
+                }
+
+                if (!File.Exists(serverScript))
+                {
                     MessageBox.Show(
-                        "server.js ফাইলটি পাওয়া যায়নি: " + serverScript,
-                        "ফাইল ত্রুটি",
+                        "server.js file not found: " + serverScript,
+                        "File Error",
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Error);
                     return;
@@ -65,16 +83,17 @@ namespace AcmoOCR
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 // Wait for port 5000 to be responsive
-                for (int i = 0; i < 20; i++)
+                for (int i = 0; i < 35; i++)
                 {
                     if (IsServerRunning(Port)) break;
-                    Thread.Sleep(400);
+                    Thread.Sleep(300);
                 }
 
                 LaunchAppWindow();
             });
 
             Application.Run();
+            GC.KeepAlive(singleInstanceMutex);
         }
 
         private static void LaunchAppWindow()
@@ -88,15 +107,29 @@ namespace AcmoOCR
                 {
                     string profileDir = Path.Combine(
                         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                        "AcmoOCR", "AppProfile");
+                        "AcmoOCR", "AppProfileV3");
 
-                    if (!Directory.Exists(profileDir))
+                    string defaultSubDir = Path.Combine(profileDir, "Default");
+                    if (!Directory.Exists(defaultSubDir))
                     {
-                        try { Directory.CreateDirectory(profileDir); } catch { }
+                        try { Directory.CreateDirectory(defaultSubDir); } catch { }
+                    }
+
+                    // Disable browser translate & save-password prompts in profile preferences
+                    string prefsPath = Path.Combine(defaultSubDir, "Preferences");
+                    if (!File.Exists(prefsPath))
+                    {
+                        try
+                        {
+                            File.WriteAllText(
+                                prefsPath,
+                                "{\"credentials_enable_service\":false,\"profile\":{\"password_manager_enabled\":false,\"password_manager_leak_detection\":false},\"translate\":{\"enabled\":false},\"translate_blocked_languages\":[\"bn\",\"en\"]}");
+                        }
+                        catch { }
                     }
 
                     string args = string.Format(
-                        "--app=\"{0}\" --user-data-dir=\"{1}\" --window-size=1300,850 --disable-features=TranslateUI",
+                        "--app=\"{0}\" --user-data-dir=\"{1}\" --window-size=1360,860 --no-first-run --no-default-browser-check --disable-extensions --disable-component-extensions-with-background-pages --disable-default-apps --disable-sync --disable-translate --disable-save-password-bubble --disable-features=Translate,TranslateUI,msEdgeSidebarV2,msEdgeShoppingAssist,PasswordManagerOnboarding",
                         url, profileDir);
 
                     var psi = new ProcessStartInfo
@@ -106,14 +139,7 @@ namespace AcmoOCR
                         UseShellExecute = false
                     };
 
-                    appWindowProcess = Process.Start(psi);
-
-                    if (appWindowProcess != null)
-                    {
-                        // Monitor the desktop window: when closed, stop server and exit
-                        appWindowProcess.WaitForExit();
-                        StopAllAndExit();
-                    }
+                    Process.Start(psi);
                 }
                 else
                 {
@@ -213,8 +239,8 @@ namespace AcmoOCR
             catch (Exception ex)
             {
                 MessageBox.Show(
-                    "AcmoOCR সার্ভার চালু করতে সমস্যা হয়েছে:\n" + ex.Message,
-                    "সার্ভার ত্রুটি",
+                    "Failed to start AcmoOCR server:\n" + ex.Message,
+                    "Server Error",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }
@@ -249,13 +275,13 @@ namespace AcmoOCR
         {
             trayMenu = new ContextMenuStrip();
 
-            var openItem = new ToolStripMenuItem("🖥️ AcmoOCR উইন্ডো খুলুন (Open Window)", null, (s, e) =>
+            var openItem = new ToolStripMenuItem("🖥️ Open AcmoOCR Window", null, (s, e) =>
             {
                 ThreadPool.QueueUserWorkItem(_ => LaunchAppWindow());
             });
             openItem.Font = new Font(openItem.Font, FontStyle.Bold);
 
-            var restartItem = new ToolStripMenuItem("🔄 সার্ভার রিস্টার্ট (Restart Server)", null, (s, e) =>
+            var restartItem = new ToolStripMenuItem("🔄 Restart Server", null, (s, e) =>
             {
                 StopServer();
                 Thread.Sleep(800);
@@ -263,11 +289,11 @@ namespace AcmoOCR
                 if (!string.IsNullOrEmpty(nodePath))
                 {
                     StartServer(nodePath, Path.Combine(appDir, "server.js"));
-                    trayIcon.ShowBalloonTip(2000, "AcmoOCR", "সার্ভার রিস্টার্ট করা হয়েছে।", ToolTipIcon.Info);
+                    trayIcon.ShowBalloonTip(2000, "AcmoOCR", "Server restarted successfully.", ToolTipIcon.Info);
                 }
             });
 
-            var exitItem = new ToolStripMenuItem("❌ বন্ধ করুন (Exit)", null, (s, e) =>
+            var exitItem = new ToolStripMenuItem("❌ Exit", null, (s, e) =>
             {
                 StopAllAndExit();
             });

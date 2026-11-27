@@ -118,12 +118,13 @@ def main():
     # Pre-load default reader
     try:
         get_reader('bn+en')
+        # Signal to server.js that worker is ready
+        sys.stdout.write(json.dumps({"status": "ready", "engine": "easyocr", "version": "1.7.2"}) + "\n")
+        sys.stdout.flush()
     except Exception as e:
         sys.stderr.write(f"Error preloading EasyOCR: {e}\n")
-
-    # Signal to server.js that worker is ready
-    sys.stdout.write(json.dumps({"status": "ready", "engine": "easyocr", "version": "1.7.2"}) + "\n")
-    sys.stdout.flush()
+        sys.stdout.write(json.dumps({"status": "error", "engine": "easyocr", "error": str(e)}) + "\n")
+        sys.stdout.flush()
 
     for line in sys.stdin:
         line = line.strip()
